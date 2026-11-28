@@ -6,7 +6,8 @@ import {
   Mail, Globe, X, ExternalLink, RefreshCw, Layers, ShieldCheck, Check,
   Sliders, AlertTriangle, Eye, Sparkles, ShoppingBag, Terminal,
   Package, Crown, Activity, Image, TestTube, CreditCard, Truck, MapPin,
-  TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, CheckCheck, FileSpreadsheet
+  TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, CheckCheck, FileSpreadsheet,
+  Download, Filter, ArrowUpDown, SlidersHorizontal
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -1026,12 +1027,19 @@ export function AdminPage({
   
 
 
-  // Inventory CRUD States
+  // Inventory CRUD & Excel Spreadsheet Viewer States
   const [searchQuery, setSearchQuery] = useState('');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<CatalogProduct | null>(null);
   const [inventoryPage, setInventoryPage] = useState(1);
-  const INVENTORY_ITEMS_PER_PAGE = 25;
+  const [inventoryItemsPerPage, setInventoryItemsPerPage] = useState<number>(25);
+  const [inventoryCategoryFilter, setInventoryCategoryFilter] = useState('ALL');
+  const [inventoryStockFilter, setInventoryStockFilter] = useState<'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK'>('ALL');
+  const [inventorySortBy, setInventorySortBy] = useState<'default' | 'sku' | 'price_asc' | 'price_desc' | 'stock_desc' | 'stock_asc' | 'name'>('default');
+  const [selectedExcelProduct, setSelectedExcelProduct] = useState<CatalogProduct | null>(null);
+  const [isExcelInspectorOpen, setIsExcelInspectorOpen] = useState(false);
+  const [copiedRawSku, setCopiedRawSku] = useState<string | null>(null);
+  const INVENTORY_ITEMS_PER_PAGE = inventoryItemsPerPage || 25;
   
   // Drawer Form States
   const [formId, setFormId] = useState('');
@@ -1534,26 +1542,128 @@ export function AdminPage({
     ];
   }, [sizingQueries]);
 
-  const filteredProducts = (products || []).filter(p => 
-    p && (
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      p.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchQuery.toLowerCase())
-    )
-  );
+  // Dynamic category counts from master spreadsheet data
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { ALL: (products || []).length };
+    (products || []).forEach(p => {
+      if (p?.category) {
+        const cat = p.category.toUpperCase();
+        counts[cat] = (counts[cat] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [products]);
 
-  // Reset page to 1 when search query changes
+  // Enhanced search, category filter, stock filter, and sorting for all Excel products
+  const filteredProducts = useMemo(() => {
+    const list = (products || []).filter(p => {
+      if (!p) return false;
+      
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch = !q || 
+        p.name.toLowerCase().includes(q) || 
+        p.id.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        (p.description && p.description.toLowerCase().includes(q)) ||
+        (p.specs && p.specs.some(s => s.toLowerCase().includes(q)));
+      
+      const matchesCategory = inventoryCategoryFilter === 'ALL' || 
+        p.category.toUpperCase() === inventoryCategoryFilter.toUpperCase();
+
+      let matchesStock = true;
+      const stockVal = p.stock !== undefined ? p.stock : 10;
+      if (inventoryStockFilter === 'IN_STOCK') matchesStock = stockVal > 5;
+      else if (inventoryStockFilter === 'LOW_STOCK') matchesStock = stockVal > 0 && stockVal <= 5;
+      else if (inventoryStockFilter === 'OUT_OF_STOCK') matchesStock = stockVal === 0;
+
+      return matchesSearch && matchesCategory && matchesStock;
+    });
+
+    // Sort order
+    if (inventorySortBy === 'sku') {
+      list.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    } else if (inventorySortBy === 'price_asc') {
+      list.sort((a, b) => a.price - b.price);
+    } else if (inventorySortBy === 'price_desc') {
+      list.sort((a, b) => b.price - a.price);
+    } else if (inventorySortBy === 'stock_desc') {
+      list.sort((a, b) => (b.stock || 0) - (a.stock || 0));
+    } else if (inventorySortBy === 'stock_asc') {
+      list.sort((a, b) => (a.stock || 0) - (b.stock || 0));
+    } else if (inventorySortBy === 'name') {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
+
+    return list;
+  }, [products, searchQuery, inventoryCategoryFilter, inventoryStockFilter, inventorySortBy]);
+
+  // Reset page to 1 when search or filters change
   useEffect(() => {
     setInventoryPage(1);
-  }, [searchQuery]);
+  }, [searchQuery, inventoryCategoryFilter, inventoryStockFilter, inventorySortBy, inventoryItemsPerPage]);
 
   // Paginated products for the admin inventory list
   const paginatedInventoryProducts = useMemo(() => {
-    const start = (inventoryPage - 1) * INVENTORY_ITEMS_PER_PAGE;
-    return filteredProducts.slice(start, start + INVENTORY_ITEMS_PER_PAGE);
-  }, [filteredProducts, inventoryPage]);
+    if (inventoryItemsPerPage === 0) return filteredProducts;
+    const start = (inventoryPage - 1) * inventoryItemsPerPage;
+    return filteredProducts.slice(start, start + inventoryItemsPerPage);
+  }, [filteredProducts, inventoryPage, inventoryItemsPerPage]);
 
-  const totalInventoryPages = Math.max(1, Math.ceil(filteredProducts.length / INVENTORY_ITEMS_PER_PAGE));
+  const totalInventoryPages = inventoryItemsPerPage === 0 
+    ? 1 
+    : Math.max(1, Math.ceil(filteredProducts.length / inventoryItemsPerPage));
+
+  // Export full spreadsheet to CSV
+  const handleExportSpreadsheetCSV = () => {
+    if (!products || products.length === 0) {
+      toast.error('NO DATA TO EXPORT', { description: 'Master spreadsheet catalog is empty.' });
+      return;
+    }
+    
+    const headers = ['SKU ID', 'Product Name', 'Category', 'Price (USD)', 'Stock Pool', 'Available Sizes', 'Colors', 'Technical Specs', 'Image URL'];
+    const rows = products.map(p => [
+      `"${p.id.replace(/"/g, '""')}"`,
+      `"${p.name.replace(/"/g, '""')}"`,
+      `"${p.category.toUpperCase().replace(/"/g, '""')}"`,
+      `"${p.price}"`,
+      `"${p.stock !== undefined ? p.stock : 10}"`,
+      `"${(p.sizes || []).join(', ')}"`,
+      `"${(p.colors || []).map(c => c.name).join(', ')}"`,
+      `"${(p.specs || []).join(' | ').replace(/"/g, '""')}"`,
+      `"${(p.image || '').replace(/"/g, '""')}"`
+    ]);
+
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `TCA_MASTER_SPREADSHEET_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast.success('SPREADSHEET EXPORT COMPLETE', {
+      description: `Exported ${products.length} master products to CSV file.`
+    });
+  };
+
+  // Quick stock adjuster (+/-)
+  const handleQuickStockAdjust = async (product: CatalogProduct, delta: number) => {
+    try {
+      const currentStock = product.stock !== undefined ? product.stock : 10;
+      const newStock = Math.max(0, currentStock + delta);
+      const updated = { ...product, stock: newStock, hasChanges: true };
+      
+      await onEditProduct(updated);
+      await supabase.from('products').update({ stock: newStock }).eq('id', product.id);
+
+      toast.success(`SKU ${product.id} UPDATED`, {
+        description: `Warehouse stock adjusted to ${newStock} units.`
+      });
+    } catch (err: any) {
+      toast.error('STOCK ADJUSTMENT ERROR', { description: err.message || 'Failed to update stock.' });
+    }
+  };
 
   const filteredOrders = useMemo(() => {
     return (orders || []).filter(order => {
@@ -2351,47 +2461,137 @@ export function AdminPage({
               </div>
             </div>
 
-            {/* Search Filter Header */}
-            <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 bg-[#0d0d0e] p-6 border border-white/10">
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
-                <input
-                  type="text"
-                  placeholder="SEARCH CATALOG ITEMS..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full bg-black/60 border border-white/10 hover:border-white/20 focus:border-white focus:outline-none py-3.5 pl-12 pr-4 text-xs uppercase tracking-[0.2em] font-mono text-white"
-                />
+            {/* SPREADSHEET TOOLBAR & MASTER DATA CONTROLS */}
+            <div className="space-y-4 bg-[#0d0d0e] p-6 border border-white/10">
+              {/* Top Row: Search, Stock Filter, Sort, Items per page, and Action Buttons */}
+              <div className="flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
+                {/* Search Bar */}
+                <div className="relative flex-1 min-w-[280px]">
+                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
+                  <input
+                    type="text"
+                    placeholder="Search 559 items by SKU, name, fabric, or specs..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-full bg-black/60 border border-white/10 hover:border-white/20 focus:border-white focus:outline-none py-3 pl-11 pr-8 text-xs uppercase tracking-[0.15em] font-mono text-white placeholder:text-white/25"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white text-xs"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+
+                {/* Filter and Sort Controls */}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {/* Stock Status Filter */}
+                  <select
+                    value={inventoryStockFilter}
+                    onChange={(e: any) => setInventoryStockFilter(e.target.value)}
+                    className="bg-black/70 border border-white/15 focus:border-white text-[9.5px] uppercase font-mono tracking-wider text-white py-2.5 px-3 rounded-none cursor-pointer"
+                  >
+                    <option value="ALL">All Stock ({products.length})</option>
+                    <option value="IN_STOCK">In Stock (&gt; 5)</option>
+                    <option value="LOW_STOCK">Low Stock (1-5)</option>
+                    <option value="OUT_OF_STOCK">Sold Out (0)</option>
+                  </select>
+
+                  {/* Sort Selector */}
+                  <select
+                    value={inventorySortBy}
+                    onChange={(e: any) => setInventorySortBy(e.target.value)}
+                    className="bg-black/70 border border-white/15 focus:border-white text-[9.5px] uppercase font-mono tracking-wider text-white py-2.5 px-3 rounded-none cursor-pointer"
+                  >
+                    <option value="default">Sort: Excel Order</option>
+                    <option value="sku">Sort: SKU Code</option>
+                    <option value="price_asc">Price: Low → High</option>
+                    <option value="price_desc">Price: High → Low</option>
+                    <option value="stock_desc">Stock: High → Low</option>
+                    <option value="stock_asc">Stock: Low → High</option>
+                    <option value="name">Name (A-Z)</option>
+                  </select>
+
+                  {/* Density / Items per page */}
+                  <select
+                    value={inventoryItemsPerPage}
+                    onChange={(e) => setInventoryItemsPerPage(Number(e.target.value))}
+                    className="bg-black/70 border border-white/15 focus:border-white text-[9.5px] uppercase font-mono tracking-wider text-white py-2.5 px-3 rounded-none cursor-pointer"
+                  >
+                    <option value={25}>25 / Page</option>
+                    <option value={50}>50 / Page</option>
+                    <option value={100}>100 / Page</option>
+                    <option value={0}>All ({filteredProducts.length})</option>
+                  </select>
+
+                  {/* Export Spreadsheet Button */}
+                  <button
+                    onClick={handleExportSpreadsheetCSV}
+                    className="bg-zinc-900 hover:bg-white hover:text-black border border-white/20 text-white/90 py-2.5 px-3.5 text-[9px] font-mono font-bold uppercase tracking-widest transition-all flex items-center gap-1.5 cursor-pointer"
+                    title="Export all products to CSV format"
+                  >
+                    <Download className="w-3.5 h-3.5" /> EXPORT CSV
+                  </button>
+
+                  {/* Enlist New Product */}
+                  <button
+                    onClick={handleOpenAddDrawer}
+                    className="bg-white text-black py-2.5 px-4 font-bold tracking-widest text-[9.5px] uppercase hover:bg-emerald-400 border border-white hover:border-emerald-400 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 stroke-[3px]" />
+                    ADD SKU
+                  </button>
+                </div>
               </div>
 
-              <button
-                onClick={handleOpenAddDrawer}
-                className="bg-white text-black py-4 px-6 font-bold tracking-widest text-xs uppercase hover:bg-transparent hover:text-white border border-white transition-all flex items-center justify-center gap-2"
-              >
-                <Plus className="w-4 h-4 stroke-[3px]" />
-                ENLIST NEW PRODUCT
-              </button>
+              {/* Category Pills Filter Bar */}
+              <div className="pt-3 border-t border-white/5 flex items-center gap-2 overflow-x-auto scrollbar-thin pb-1">
+                <span className="text-[8px] uppercase tracking-widest text-white/30 font-mono font-bold shrink-0 mr-1">
+                  CATEGORIES:
+                </span>
+                {Object.keys(categoryCounts).map(cat => {
+                  const isSelected = inventoryCategoryFilter.toUpperCase() === cat.toUpperCase();
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => setInventoryCategoryFilter(cat)}
+                      className={`px-3 py-1 text-[9px] font-mono uppercase font-bold tracking-wider shrink-0 transition-all cursor-pointer border ${
+                        isSelected 
+                          ? 'bg-white text-black border-white' 
+                          : 'bg-black/40 text-white/50 border-white/10 hover:text-white hover:border-white/30'
+                      }`}
+                    >
+                      {cat} ({categoryCounts[cat]})
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Catalog Grid Table */}
+            {/* MASTER SPREADSHEET DATA TABLE */}
             <div className="border border-white/10 overflow-x-auto bg-[#0d0d0e]">
-              <table className="w-full text-left border-collapse min-w-[850px]">
+              <table className="w-full text-left border-collapse min-w-[1100px]">
                 <thead>
-                  <tr className="border-b border-white/15 bg-black/65 text-[9px] uppercase tracking-[0.3em] text-white/40 font-bold font-mono">
-                    <th className="py-5 px-6">Thumbnail</th>
-                    <th className="py-5 px-6">SKU / ID</th>
-                    <th className="py-5 px-6">Product Details</th>
-                    <th className="py-5 px-6">Category</th>
-                    <th className="py-5 px-6">Price</th>
-                    <th className="py-5 px-6">Stock Status</th>
-                    <th className="py-5 px-6">SCARS Markup</th>
-                    <th className="py-5 px-6 text-right">Actions</th>
+                  <tr className="border-b border-white/15 bg-black/75 text-[8.5px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
+                    <th className="py-4 px-4 w-16">Preview</th>
+                    <th className="py-4 px-4">SKU Code</th>
+                    <th className="py-4 px-6">Product Details</th>
+                    <th className="py-4 px-4">Category</th>
+                    <th className="py-4 px-4">Price (USD)</th>
+                    <th className="py-4 px-4">Stock Pool</th>
+                    <th className="py-4 px-4">Sizes</th>
+                    <th className="py-4 px-4">Colors</th>
+                    <th className="py-4 px-4">Specs & Blueprint</th>
+                    <th className="py-4 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5 text-xs">
+                <tbody className="divide-y divide-white/5 text-xs font-mono">
                   <AnimatePresence mode="popLayout">
                     {paginatedInventoryProducts.map((product) => {
-                      const isLowStock = (product.stock !== undefined && product.stock <= 3);
+                      const isLowStock = (product.stock !== undefined && product.stock > 0 && product.stock <= 5);
+                      const isOutOfStock = (product.stock === 0);
                       const isScarcityApplied = (product.scarcityMarkup && isLowStock);
 
                       return (
@@ -2403,104 +2603,202 @@ export function AdminPage({
                           exit={{ opacity: 0 }}
                           className="hover:bg-white/[0.02] transition-colors group"
                         >
-                          {/* Image */}
-                          <td className="py-4 px-6">
-                            <div className="w-12 h-14 bg-black/60 border border-white/10 overflow-hidden flex-shrink-0">
+                          {/* Image Thumbnail */}
+                          <td className="py-3 px-4">
+                            <div 
+                              onClick={() => {
+                                setSelectedExcelProduct(product);
+                                setIsExcelInspectorOpen(true);
+                              }}
+                              className="w-12 h-14 bg-black/60 border border-white/10 overflow-hidden flex-shrink-0 cursor-pointer relative group/img"
+                              title="Click to inspect spreadsheet record"
+                            >
                               <img 
                                 src={product.image} 
                                 alt={product.name} 
-                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" 
+                                className="w-full h-full object-cover group-hover/img:scale-110 transition-transform duration-300" 
                               />
                             </div>
                           </td>
 
-                          {/* ID SKU */}
-                          <td className="py-4 px-6 font-mono tracking-wider uppercase text-white/50">
-                            {product.id}
+                          {/* SKU ID with Copy */}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-white tracking-wider uppercase text-[11px]">
+                                {product.id}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  navigator.clipboard.writeText(product.id);
+                                  setCopiedRawSku(product.id);
+                                  setTimeout(() => setCopiedRawSku(null), 1500);
+                                  toast.success(`SKU ${product.id} COPIED`);
+                                }}
+                                className="text-white/30 hover:text-white transition-colors"
+                                title="Copy SKU code"
+                              >
+                                {copiedRawSku === product.id ? (
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                ) : (
+                                  <Copy className="w-3 h-3" />
+                                )}
+                              </button>
+                            </div>
                           </td>
 
-                          {/* Name */}
-                          <td className="py-4 px-6 font-bold uppercase tracking-wider text-[#f4f4f0]">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm">{product.name}</span>
+                          {/* Product Details & Status */}
+                          <td className="py-3 px-6">
+                            <div className="flex items-center gap-2 flex-wrap mb-1">
+                              <span 
+                                onClick={() => {
+                                  setSelectedExcelProduct(product);
+                                  setIsExcelInspectorOpen(true);
+                                }}
+                                className="text-xs font-bold font-sans text-white hover:text-emerald-400 cursor-pointer transition-colors"
+                              >
+                                {product.name}
+                              </span>
                               {!product.publicData ? (
-                                <span className="text-[8px] tracking-wider font-extrabold uppercase font-mono px-1.5 py-0.5 bg-yellow-950/40 text-yellow-500 border border-yellow-900/60 rounded-sm">DRAFT</span>
+                                <span className="text-[7.5px] tracking-wider font-extrabold uppercase px-1.5 py-0.5 bg-yellow-950/40 text-yellow-500 border border-yellow-900/60">DRAFT</span>
                               ) : product.hasChanges ? (
-                                <span className="text-[8px] tracking-wider font-extrabold uppercase font-mono px-1.5 py-0.5 bg-sky-950/40 text-sky-400 border border-sky-900/60 rounded-sm">CHANGED</span>
+                                <span className="text-[7.5px] tracking-wider font-extrabold uppercase px-1.5 py-0.5 bg-sky-950/40 text-sky-400 border border-sky-900/60">CHANGED</span>
                               ) : (
-                                <span className="text-[8px] tracking-wider font-extrabold uppercase font-mono px-1.5 py-0.5 bg-emerald-950/40 text-emerald-400 border border-emerald-900/60 rounded-sm">LIVE</span>
+                                <span className="text-[7.5px] tracking-wider font-extrabold uppercase px-1.5 py-0.5 bg-emerald-950/40 text-emerald-400 border border-emerald-900/60">LIVE</span>
                               )}
                             </div>
-                            <span className="block text-[10px] text-white/30 font-light mt-1 max-w-[280px] truncate leading-relaxed">
-                              {product.description}
+                            <span className="block text-[9.5px] text-white/30 font-sans truncate max-w-[240px] leading-relaxed">
+                              {product.description || 'Verified garment master'}
                             </span>
                           </td>
 
                           {/* Category */}
-                          <td className="py-4 px-6 text-white/50 uppercase tracking-widest font-bold text-[10px]">
-                            <span className="border border-white/10 px-2 py-1 bg-black/40">
+                          <td className="py-3 px-4">
+                            <span className="border border-white/10 px-2 py-0.5 bg-black/60 text-white/60 text-[9px] uppercase font-bold tracking-wider">
                               {product.category}
                             </span>
                           </td>
 
                           {/* Price */}
-                          <td className="py-4 px-6 font-bold text-sm tracking-wider">
-                            {product.priceString}
+                          <td className="py-3 px-4 font-bold text-white text-[11px]">
+                            {product.priceString || `$${product.price}`}
                             {isScarcityApplied && (
-                              <span className="block text-[8px] text-red-500 font-extrabold uppercase mt-1 tracking-widest">
-                                +15% Scarcity Surcharge
+                              <span className="block text-[7.5px] text-red-400 font-bold uppercase mt-0.5">
+                                +15% SCARS
                               </span>
                             )}
                           </td>
 
-                          {/* Stock Status */}
-                          <td className="py-4 px-6 font-mono">
-                            <span className={`px-2 py-1 text-[9px] uppercase font-bold ${isLowStock ? 'bg-red-950/40 text-red-400 border border-red-900/60' : 'bg-black border border-white/10 text-white/60'}`}>
-                              {product.stock !== undefined ? `${product.stock} Units` : '12 Units'}
+                          {/* Warehouse Stock + Quick Stepper */}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <span className={`px-2 py-0.5 text-[9px] uppercase font-bold border ${
+                                isOutOfStock 
+                                  ? 'bg-red-950/50 text-red-400 border-red-900/60' 
+                                  : isLowStock 
+                                  ? 'bg-amber-950/50 text-amber-400 border-amber-900/60' 
+                                  : 'bg-black border-white/10 text-emerald-400'
+                              }`}>
+                                {product.stock !== undefined ? `${product.stock}` : '500'}
+                              </span>
+                              
+                              <div className="flex items-center border border-white/15 divide-x divide-white/15 bg-black/60">
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStockAdjust(product, -10)}
+                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors"
+                                  title="Decrease stock by 10 units"
+                                >
+                                  -10
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStockAdjust(product, 10)}
+                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors"
+                                  title="Increase stock by 10 units"
+                                >
+                                  +10
+                                </button>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Available Sizes from Spreadsheet */}
+                          <td className="py-3 px-4">
+                            <div className="flex flex-wrap gap-1 max-w-[130px]">
+                              {(product.sizes && product.sizes.length > 0 
+                                ? product.sizes 
+                                : ['S', 'M', 'L', 'XL']
+                              ).slice(0, 4).map((s, idx) => (
+                                <span key={idx} className="px-1 py-0.5 bg-white/5 border border-white/10 text-[8px] text-white/70">
+                                  {s}
+                                </span>
+                              ))}
+                              {(product.sizes?.length || 0) > 4 && (
+                                <span className="text-[7.5px] text-white/40 self-center">
+                                  +{(product.sizes?.length || 0) - 4}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Colorways */}
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-1.5">
+                              <div className="flex -space-x-1 overflow-hidden">
+                                {(product.colors && product.colors.length > 0 ? product.colors : [{ hex: '#111' }])
+                                  .slice(0, 3).map((col, idx) => (
+                                    <span 
+                                      key={idx} 
+                                      className="inline-block w-3.5 h-3.5 rounded-full ring-1 ring-black border border-white/20" 
+                                      style={{ backgroundColor: col.hex || '#222' }} 
+                                    />
+                                  ))}
+                              </div>
+                              <span className="text-[9px] text-white/50">
+                                {product.colors?.length || 1}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Specs summary */}
+                          <td className="py-3 px-4">
+                            <span className="text-[9px] text-white/40 block max-w-[160px] truncate">
+                              {product.specs && product.specs.length > 0 ? product.specs[0] : 'Heavyweight Cotton'}
                             </span>
                           </td>
 
-                          {/* SCARS Markup Toggle Indicator */}
-                          <td className="py-4 px-6 font-mono text-[9px]">
-                            {product.scarcityMarkup ? (
-                              <span className="text-emerald-400 bg-emerald-950/40 border border-emerald-900/60 px-2 py-0.5 font-bold uppercase tracking-widest">
-                                AUTO_SCARS_ON
-                              </span>
-                            ) : (
-                              <span className="text-white/20 uppercase tracking-widest font-bold">OFF</span>
-                            )}
-                          </td>
+                          {/* Action Buttons */}
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex gap-1.5 justify-end items-center">
+                              {/* Spreadsheet Inspector */}
+                              <button
+                                onClick={() => {
+                                  setSelectedExcelProduct(product);
+                                  setIsExcelInspectorOpen(true);
+                                }}
+                                className="w-7 h-7 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-black flex items-center justify-center transition-colors"
+                                title="Inspect Excel / Spreadsheet record"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
 
-                          {/* Action buttons */}
-                          <td className="py-4 px-6 text-right">
-                            <div className="flex gap-2 justify-end items-center">
-                              {product.hasChanges && (
-                                <button
-                                  onClick={() => handlePushProduct(product)}
-                                  className={`h-8 px-3 flex items-center gap-1.5 font-bold tracking-wider uppercase text-[10px] transition-all cursor-pointer ${
-                                    !product.publicData
-                                      ? 'bg-emerald-500 text-black hover:bg-emerald-600 border border-emerald-500 animate-pulse'
-                                      : 'bg-emerald-500/10 hover:bg-emerald-500 text-emerald-400 hover:text-black border border-emerald-500/30 hover:border-emerald-500'
-                                  }`}
-                                  title={!product.publicData ? 'Publish product to storefront' : 'Push changes live'}
-                                >
-                                  <Upload className="w-3 h-3" />
-                                  {!product.publicData ? 'PUBLISH' : 'PUSH'}
-                                </button>
-                              )}
+                              {/* Edit */}
                               <button
                                 onClick={() => handleOpenEditDrawer(product)}
-                                className="w-8 h-8 border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-colors"
-                                title="Edit product"
+                                className="w-7 h-7 border border-white/15 hover:bg-white hover:text-black flex items-center justify-center transition-colors text-white/70"
+                                title="Edit SKU record"
                               >
-                                <Edit3 className="w-3.5 h-3.5" />
+                                <Edit3 className="w-3 h-3" />
                               </button>
+
+                              {/* Delete */}
                               <button
                                 onClick={() => setDeleteTargetId(product.id)}
-                                className="w-8 h-8 border border-red-900/40 flex items-center justify-center hover:bg-red-500 hover:text-white transition-colors text-red-500"
+                                className="w-7 h-7 border border-red-900/40 text-red-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors"
                                 title="Purge product"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-3 h-3" />
                               </button>
                             </div>
                           </td>
@@ -2513,25 +2811,33 @@ export function AdminPage({
               </table>
 
               {filteredProducts.length === 0 && (
-                <div className="text-center py-16 text-white/20 font-mono uppercase tracking-[0.2em]">
-                  Zero records found matching query.
+                <div className="text-center py-16 text-white/30 font-mono uppercase tracking-[0.2em] space-y-2">
+                  <p>Zero master spreadsheet records found matching your filters.</p>
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setInventoryCategoryFilter('ALL');
+                      setInventoryStockFilter('ALL');
+                    }}
+                    className="text-xs text-emerald-400 underline uppercase tracking-wider"
+                  >
+                    Reset all filters
+                  </button>
                 </div>
               )}
             </div>
 
-            {/* Admin Minimal Numeric Pagination Bar */}
-            {filteredProducts.length > 0 && (
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border border-white/10 bg-[#0d0d0e] p-6 font-mono text-xs text-white">
-                <span className="text-white/40 uppercase font-bold tracking-wider">
-                  Showing {Math.min((inventoryPage - 1) * INVENTORY_ITEMS_PER_PAGE + 1, filteredProducts.length)}-{Math.min(inventoryPage * INVENTORY_ITEMS_PER_PAGE, filteredProducts.length)} of {filteredProducts.length} items
+            {/* Pagination Controls */}
+            {filteredProducts.length > 0 && inventoryItemsPerPage > 0 && (
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border border-white/10 bg-[#0d0d0e] p-5 font-mono text-xs text-white">
+                <span className="text-white/40 uppercase font-bold tracking-wider text-[10px]">
+                  Showing {Math.min((inventoryPage - 1) * INVENTORY_ITEMS_PER_PAGE + 1, filteredProducts.length)}-{Math.min(inventoryPage * INVENTORY_ITEMS_PER_PAGE, filteredProducts.length)} of {filteredProducts.length} Spreadsheet SKUs
                 </span>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     disabled={inventoryPage === 1}
-                    onClick={() => {
-                      setInventoryPage(prev => Math.max(prev - 1, 1));
-                    }}
-                    className="px-3.5 py-2 border border-white/20 hover:border-white text-white disabled:opacity-20 disabled:hover:border-white/20 transition-colors uppercase font-bold cursor-pointer"
+                    onClick={() => setInventoryPage(prev => Math.max(prev - 1, 1))}
+                    className="px-3 py-1.5 border border-white/20 hover:border-white text-white disabled:opacity-20 transition-colors uppercase font-bold text-[10px] cursor-pointer"
                   >
                     Prev
                   </button>
@@ -2547,7 +2853,7 @@ export function AdminPage({
                         <button
                           key={pageNum}
                           onClick={() => setInventoryPage(pageNum)}
-                          className={`px-3.5 py-2 border transition-all font-bold cursor-pointer ${
+                          className={`px-3 py-1.5 border transition-all font-bold text-[10px] cursor-pointer ${
                             inventoryPage === pageNum
                               ? 'bg-white border-white text-black font-extrabold'
                               : 'border-white/20 hover:border-white text-white'
@@ -2557,7 +2863,6 @@ export function AdminPage({
                         </button>
                       );
                     }
-                    
                     if (
                       (pageNum === 2 && inventoryPage > 3) ||
                       (pageNum === totalInventoryPages - 1 && inventoryPage < totalInventoryPages - 2)
@@ -2568,16 +2873,13 @@ export function AdminPage({
                         </span>
                       );
                     }
-                    
                     return null;
                   })}
 
                   <button
                     disabled={inventoryPage === totalInventoryPages}
-                    onClick={() => {
-                      setInventoryPage(prev => Math.min(prev + 1, totalInventoryPages));
-                    }}
-                    className="px-3.5 py-2 border border-white/20 hover:border-white text-white disabled:opacity-20 disabled:hover:border-white/20 transition-colors uppercase font-bold cursor-pointer"
+                    onClick={() => setInventoryPage(prev => Math.min(prev + 1, totalInventoryPages))}
+                    className="px-3 py-1.5 border border-white/20 hover:border-white text-white disabled:opacity-20 transition-colors uppercase font-bold text-[10px] cursor-pointer"
                   >
                     Next
                   </button>
@@ -5560,6 +5862,180 @@ export function AdminPage({
 
       {/* ─────────────────────── DUAL CRUD PRODUCT DRAWER (INVENTORY) REDESIGN: CINEMATIC SPLIT-PANE PRODUCT STUDIO HUD ─────────────────────── */}
       <AnimatePresence>
+        {/* EXCEL MASTER SPREADSHEET RECORD INSPECTOR MODAL */}
+        {isExcelInspectorOpen && selectedExcelProduct && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/85 backdrop-blur-md overflow-y-auto font-['Outfit'] select-none"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 20 }}
+              className="relative w-full max-w-4xl bg-[#0c0c0e] border border-white/15 p-6 sm:p-8 space-y-6 shadow-2xl my-8 max-h-[90vh] overflow-y-auto"
+            >
+              {/* Header */}
+              <div className="flex justify-between items-start border-b border-white/10 pb-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+                    <span className="text-[9px] text-emerald-400 uppercase font-mono tracking-widest font-bold">
+                      TCA_MASTER_DATABASE // EXCEL RECORD VIEWER
+                    </span>
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-bold uppercase tracking-wider text-white">
+                    {selectedExcelProduct.name}
+                  </h3>
+                  <span className="text-xs text-white/50 font-mono tracking-widest block mt-0.5">
+                    SKU: {selectedExcelProduct.id} • CATEGORY: {selectedExcelProduct.category?.toUpperCase()}
+                  </span>
+                </div>
+                <button
+                  onClick={() => {
+                    setIsExcelInspectorOpen(false);
+                    setSelectedExcelProduct(null);
+                  }}
+                  className="w-8 h-8 border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-colors cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Grid Content */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+                {/* Left: Product Images (4 cols) */}
+                <div className="md:col-span-4 space-y-3">
+                  <div className="aspect-[4/5] bg-black/60 border border-white/10 overflow-hidden">
+                    <img
+                      src={selectedExcelProduct.image}
+                      alt={selectedExcelProduct.name}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  {selectedExcelProduct.images && selectedExcelProduct.images.length > 0 && (
+                    <div className="grid grid-cols-4 gap-2">
+                      {selectedExcelProduct.images.slice(0, 4).map((img, i) => (
+                        <div key={i} className="aspect-square bg-black border border-white/10 overflow-hidden">
+                          <img src={img} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: Spreadsheet Fields (8 cols) */}
+                <div className="md:col-span-8 space-y-5 text-xs font-mono">
+                  {/* Quick Metrics Cards */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="bg-black/40 border border-white/10 p-3">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 block">PRICE (USD)</span>
+                      <span className="text-base font-bold text-white mt-1 block">
+                        {selectedExcelProduct.priceString || `$${selectedExcelProduct.price}`}
+                      </span>
+                    </div>
+                    <div className="bg-black/40 border border-white/10 p-3">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 block">WAREHOUSE STOCK</span>
+                      <span className="text-base font-bold text-emerald-400 mt-1 block">
+                        {selectedExcelProduct.stock !== undefined ? selectedExcelProduct.stock : 500} UNITS
+                      </span>
+                    </div>
+                    <div className="bg-black/40 border border-white/10 p-3">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 block">STATUS</span>
+                      <span className="text-xs font-bold text-sky-400 mt-1.5 block">
+                        {selectedExcelProduct.publicData ? 'LIVE STOREFRONT' : 'DRAFT'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Description */}
+                  <div className="bg-black/30 border border-white/5 p-3.5 space-y-1">
+                    <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold block">PRODUCT SYNOPSIS & FIT</span>
+                    <p className="text-[11px] text-white/70 leading-relaxed font-sans">
+                      {selectedExcelProduct.description || 'No description provided.'}
+                    </p>
+                  </div>
+
+                  {/* Available Sizes from Spreadsheet */}
+                  <div className="space-y-1.5">
+                    <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold block">AVAILABLE SIZE RUN</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(selectedExcelProduct.sizes && selectedExcelProduct.sizes.length > 0
+                        ? selectedExcelProduct.sizes
+                        : ['S', 'M', 'L', 'XL', '2XL']
+                      ).map((sz, i) => (
+                        <span key={i} className="px-2.5 py-1 bg-white/5 border border-white/15 text-white font-bold text-[10px]">
+                          {sz}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Colorways from Spreadsheet */}
+                  {selectedExcelProduct.colors && selectedExcelProduct.colors.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold block">
+                        COLOR PALETTES ({selectedExcelProduct.colors.length})
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedExcelProduct.colors.map((c, i) => (
+                          <div key={i} className="flex items-center gap-1.5 px-2.5 py-1 bg-white/[0.03] border border-white/10">
+                            <span className="w-2.5 h-2.5 rounded-full border border-white/20" style={{ backgroundColor: c.hex || '#111' }} />
+                            <span className="text-[10px] text-white/80">{c.name}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Technical Specifications */}
+                  {selectedExcelProduct.specs && selectedExcelProduct.specs.length > 0 && (
+                    <div className="space-y-1.5">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold block">TECHNICAL FABRIC BLUEPRINT</span>
+                      <ul className="space-y-1 text-[10px] text-white/60">
+                        {selectedExcelProduct.specs.map((sp, i) => (
+                          <li key={i} className="flex items-start gap-2">
+                            <span className="text-emerald-400 font-bold">›</span>
+                            <span>{sp}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex justify-between items-center border-t border-white/10 pt-4 font-mono text-[9px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(JSON.stringify(selectedExcelProduct, null, 2));
+                    toast.success('JSON DATA COPIED', { description: 'Full spreadsheet record copied to clipboard.' });
+                  }}
+                  className="px-3 py-2 border border-white/15 text-white/60 hover:text-white hover:border-white transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" /> COPY RAW RECORD (JSON)
+                </button>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleOpenEditDrawer(selectedExcelProduct);
+                      setIsExcelInspectorOpen(false);
+                    }}
+                    className="px-4 py-2 bg-white text-black font-bold uppercase tracking-wider hover:bg-emerald-400 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" /> OPEN IN FULL STUDIO
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+
         {isDrawerOpen && (
           <div className="fixed inset-0 z-50 flex flex-col md:flex-row bg-[#0a0a0a]/95 backdrop-blur-md overflow-hidden font-['Outfit'] select-none">
             
