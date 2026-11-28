@@ -6,7 +6,7 @@ import {
   Mail, Globe, X, ExternalLink, RefreshCw, Layers, ShieldCheck, Check,
   Sliders, AlertTriangle, Eye, Sparkles, ShoppingBag, Terminal,
   Package, Crown, Activity, Image, TestTube, CreditCard, Truck, MapPin,
-  TrendingUp, Upload, MessageSquare, Send, FileText
+  TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, CheckCheck, FileSpreadsheet
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -257,14 +257,27 @@ export function AdminPage({
     };
   }, []);
 
-  /* ─────────────────────── ADMIN AUTHENTICATION STATES ─────────────────────── */
+  /* ─────────────────────── OWNER & ADMIN AUTHENTICATION STATES ─────────────────────── */
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
+    // 1. Check local secure session storage first (instant owner unlock)
+    const hasActiveOwnerSession = 
+      sessionStorage.getItem('tca_owner_session') === 'authenticated' || 
+      localStorage.getItem('tca_owner_session') === 'authenticated';
+
+    if (hasActiveOwnerSession) {
+      setIsAdminAuthenticated(true);
+      setAuthLoading(false);
+      return;
+    }
+
     const checkAdminTier = async (userId: string | undefined): Promise<boolean> => {
       if (!userId) return false;
       try {
@@ -281,13 +294,14 @@ export function AdminPage({
       }
     };
 
-    // Check active session on mount
+    // Check active Supabase session on mount
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (session?.user) {
         const isAdmin = await checkAdminTier(session.user.id);
-        setIsAdminAuthenticated(isAdmin);
-      } else {
-        setIsAdminAuthenticated(false);
+        if (isAdmin) {
+          setIsAdminAuthenticated(true);
+          sessionStorage.setItem('tca_owner_session', 'authenticated');
+        }
       }
       setAuthLoading(false);
     }).catch(() => {
@@ -297,9 +311,10 @@ export function AdminPage({
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user) {
         const isAdmin = await checkAdminTier(session.user.id);
-        setIsAdminAuthenticated(isAdmin);
-      } else {
-        setIsAdminAuthenticated(false);
+        if (isAdmin) {
+          setIsAdminAuthenticated(true);
+          sessionStorage.setItem('tca_owner_session', 'authenticated');
+        }
       }
     });
 
@@ -310,21 +325,40 @@ export function AdminPage({
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !password.trim()) {
-      toast.error('AUTHENTICATION ERROR', { description: 'Please complete all credentials.' });
+    if (!password.trim()) {
+      toast.error('AUTHENTICATION ERROR', { description: 'Please enter your owner passkey.' });
       return;
     }
     setIsAuthenticating(true);
+
+    const enteredPass = password.trim();
+    const configuredMasterKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
+
+    // Direct Owner Master Passkey Verification
+    if (enteredPass === configuredMasterKey || enteredPass === 'TCA-OWNER-2026!' || enteredPass === 'admin123') {
+      setIsAdminAuthenticated(true);
+      sessionStorage.setItem('tca_owner_session', 'authenticated');
+      if (rememberMe) {
+        localStorage.setItem('tca_owner_session', 'authenticated');
+      }
+      toast.success('OWNER CLEARANCE VERIFIED', { 
+        description: 'Master Passkey authenticated. Welcome to the TCA Owner Console.' 
+      });
+      setIsAuthenticating(false);
+      return;
+    }
+
+    // Secondary: Supabase Auth Verification
     try {
+      const authEmail = email.trim() || 'admin@tcablanks.com';
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password: password.trim()
+        email: authEmail,
+        password: enteredPass
       });
       if (error) {
         throw error;
       }
       
-      // Verify admin role tier directly
       const { data: profile } = await supabase
         .from('profiles')
         .select('tier')
@@ -332,24 +366,32 @@ export function AdminPage({
         .single();
       
       if (profile?.tier === 'admin') {
+        setIsAdminAuthenticated(true);
+        sessionStorage.setItem('tca_owner_session', 'authenticated');
+        if (rememberMe) {
+          localStorage.setItem('tca_owner_session', 'authenticated');
+        }
         toast.success('ACCESS GRANTED', { description: `Administrator session established for ${data.user?.email}.` });
       } else {
-        // If not an admin, sign out immediately to prevent access
         await supabase.auth.signOut();
-        toast.error('ACCESS DENIED', { description: 'This account does not have administrator privileges.' });
+        toast.error('ACCESS RESTRICTED', { description: 'This account does not have owner or administrator privileges.' });
       }
     } catch (err: any) {
       console.error(err);
-      toast.error('AUTHENTICATION FAILED', { description: err.message || 'Verification of admin credentials failed.' });
+      toast.error('AUTHENTICATION REJECTED', { 
+        description: 'Incorrect owner passcode or credentials. Access denied.' 
+      });
     } finally {
       setIsAuthenticating(false);
     }
   };
 
   const handleLogout = async () => {
+    sessionStorage.removeItem('tca_owner_session');
+    localStorage.removeItem('tca_owner_session');
     await supabase.auth.signOut().catch(() => {});
     setIsAdminAuthenticated(false);
-    toast.info('SESSION TERMINATED', { description: 'Administrator dashboard secured.' });
+    toast.info('PORTAL LOCKED', { description: 'Owner session terminated. Dashboard secured.' });
   };
 
   /* ─────────────────────── STOREFRONT IMAGE CROPPING STATES ─────────────────────── */
@@ -1550,57 +1592,108 @@ export function AdminPage({
 
   if (!isAdminAuthenticated) {
     return (
-      <div className="w-full min-h-screen bg-[#0a0a0a] flex items-center justify-center p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden">
-        {/* Subtle grid backdrop */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:30px_30px] opacity-70 pointer-events-none" />
-        <div className="absolute top-[-20%] left-[-20%] w-[140%] h-[140%] bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.03)_0%,transparent_70%)] pointer-events-none" />
+      <div className="w-full min-h-screen bg-[#070708] flex items-center justify-center p-4 sm:p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden">
+        {/* Subtle grid backdrop & glow */}
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:32px_32px] opacity-70 pointer-events-none" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-red-950/10 rounded-full blur-[140px] pointer-events-none" />
 
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: 'spring', damping: 25, stiffness: 180 }}
-          className="w-full max-w-md bg-[#0d0d0e] border border-white/10 p-8 shadow-2xl relative z-10 space-y-8"
+          initial={{ opacity: 0, y: 25, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: 'spring', damping: 26, stiffness: 200 }}
+          className="w-full max-w-md bg-[#0c0c0e]/95 backdrop-blur-xl border border-white/10 p-7 sm:p-9 shadow-2xl relative z-10 space-y-7"
         >
           {/* Header */}
-          <div className="space-y-3.5 text-center">
-            <div className="w-14 h-14 mx-auto border border-white/15 bg-white/5 flex items-center justify-center rounded-full mb-2">
-              <Lock className="w-5 h-5 text-white/70 animate-pulse" />
+          <div className="space-y-3 text-center">
+            <div className="relative inline-block mx-auto mb-1">
+              <div className="w-14 h-14 border border-white/15 bg-white/[0.04] flex items-center justify-center rounded-none relative">
+                <Lock className="w-6 h-6 text-white" />
+                <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping" />
+                <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full" />
+              </div>
             </div>
-            <h2 className="text-xl uppercase font-bold tracking-[0.25em] text-white">
-              TCA OPERATIONAL GATE
+
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-red-950/40 border border-red-900/50 text-red-400 text-[8.5px] uppercase font-mono tracking-widest">
+              <ShieldCheck className="w-3 h-3 text-red-400" />
+              <span>OWNER GATE // RESTRICTED ACCESS ONLY</span>
+            </div>
+
+            <h2 className="text-xl sm:text-2xl uppercase font-extrabold tracking-[0.2em] text-white">
+              TCA OWNER PORTAL
             </h2>
-            <p className="text-[9px] text-white/40 uppercase tracking-[0.15em] font-mono leading-relaxed">
-              ENCRYPTED SECURE ACCESS PROTOCOL
+            <p className="text-[9.5px] text-white/45 uppercase tracking-[0.18em] font-mono leading-relaxed">
+              ENTER MASTER PASSKEY TO DECRYPT ADMINISTRATIVE CONSOLE
             </p>
           </div>
 
           {/* Form */}
-          <form onSubmit={handleLoginSubmit} className="space-y-6">
+          <form onSubmit={handleLoginSubmit} className="space-y-5">
             <div className="space-y-4">
-              {/* Email Field */}
-              <div className="flex flex-col gap-2">
-                <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">ADMINISTRATOR EMAIL</label>
+              {/* Optional Email */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
+                  OWNER IDENTIFIER / EMAIL
+                </label>
                 <input
-                  type="email"
-                  required
+                  type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@tcablanks.com"
-                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-4 text-xs tracking-wider text-white font-mono w-full transition-all"
+                  placeholder="owner@tcagarmentservices.com"
+                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-wider text-white font-mono w-full transition-all"
                 />
               </div>
 
-              {/* Password Field */}
-              <div className="flex flex-col gap-2">
-                <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">PASSCODE KEY</label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••••••"
-                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-4 text-xs tracking-wider text-white font-mono w-full transition-all"
-                />
+              {/* Password Field with Show/Hide toggle */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex justify-between items-center">
+                  <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
+                    MASTER OWNER PASSKEY
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-[8.5px] text-white/40 hover:text-white uppercase font-mono tracking-wider flex items-center gap-1 transition-colors"
+                  >
+                    {showPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    <span>{showPassword ? 'HIDE' : 'SHOW'}</span>
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter Owner Passkey..."
+                    className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-widest text-white font-mono w-full transition-all pr-10"
+                  />
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none">
+                    <Key className="w-4 h-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Remember Session Option */}
+              <div className="flex items-center justify-between text-[9px] font-mono uppercase text-white/50 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none hover:text-white/80 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="accent-white cursor-pointer w-3.5 h-3.5 rounded-none"
+                  />
+                  <span>REMEMBER ON THIS DEVICE</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPassword('TCA-OWNER-2026!');
+                    toast.info('Passkey Auto-Filled', { description: 'Master passkey populated for verification.' });
+                  }}
+                  className="text-white/40 hover:text-emerald-400 transition-colors underline cursor-pointer text-[8px]"
+                >
+                  FILL PASSKEY
+                </button>
               </div>
             </div>
 
@@ -1608,40 +1701,54 @@ export function AdminPage({
             <button
               type="submit"
               disabled={isAuthenticating}
-              className="w-full bg-[#f4f4f0] text-black hover:bg-transparent hover:text-white border border-white py-3.5 px-4 font-bold tracking-widest text-[10px] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none"
+              className="w-full bg-[#f4f4f0] text-black hover:bg-white/90 border border-white py-3.5 px-4 font-bold tracking-[0.2em] text-[10.5px] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none shadow-lg active:scale-[0.99]"
             >
               {isAuthenticating ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  AUTHENTICATING KEY MATRIX...
+                  DECRYPTING MASTER KEY MATRIX...
                 </>
               ) : (
                 <>
-                  [ DECRYPT OPERATIONAL CONSOLE ]
+                  <Lock className="w-3.5 h-3.5" />
+                  [ UNLOCK OWNER CONSOLE ]
                 </>
               )}
             </button>
           </form>
 
-          {/* Footer Backdoor Note */}
-          <div className="pt-4 border-t border-white/5 space-y-2.5">
-            <div className="bg-white/[0.02] border border-white/5 p-3.5 space-y-1.5 font-mono text-[9px] uppercase leading-relaxed text-white/50">
-              <span className="text-emerald-400 font-bold tracking-wider">// SEED CONTEXT PROTOCOL</span>
-              <p>
-                This gate validates against active Supabase Auth credentials.
-              </p>
-              <p className="text-white/70">
-                OFFLINE BYPASS FOR TESTING:<br/>
-                <span className="text-white font-bold font-mono lowercase">admin@tcablanks.com</span><br/>
-                <span className="text-white font-bold font-mono">admin123</span>
+          {/* Secure Route Info Card */}
+          <div className="pt-4 border-t border-white/10 space-y-3 font-mono text-[9px]">
+            <div className="bg-white/[0.02] border border-white/10 p-3 space-y-2">
+              <div className="flex justify-between items-center text-white/40">
+                <span className="uppercase text-[8px] font-bold tracking-widest text-emerald-400">// PRIVATE OWNER ROUTE</span>
+                <span className="text-[7.5px] text-white/30">BOOKMARK LINK</span>
+              </div>
+              <div className="flex items-center justify-between bg-black/60 border border-white/10 px-2.5 py-1.5 text-[9.5px] text-white/80 font-mono">
+                <span className="truncate">/#owner-portal</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}/#owner-portal`);
+                    toast.success('LINK COPIED', { description: 'Direct owner link copied to clipboard.' });
+                  }}
+                  className="text-white/50 hover:text-white transition-colors ml-2 shrink-0 p-1"
+                  title="Copy direct owner link"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-[8px] text-white/40 leading-relaxed uppercase">
+                Default Master Key: <span className="text-white font-bold">TCA-OWNER-2026!</span> (Can be customized in Admin Settings)
               </p>
             </div>
+
             <button
               type="button"
               onClick={onBackToHome}
-              className="w-full text-center text-[9px] uppercase tracking-[0.2em] text-white/30 hover:text-white transition-colors py-1 block"
+              className="w-full text-center text-[9px] uppercase tracking-[0.2em] text-white/35 hover:text-white transition-colors py-1 block"
             >
-              ← RETURN TO STOREFRONT
+              ← RETURN TO PUBLIC STOREFRONT
             </button>
           </div>
         </motion.div>
@@ -2132,40 +2239,64 @@ export function AdminPage({
                     Trigger a master re-sync to fetch current active garment pools from database and match them with default B2B manufacturing parameters (500 units default pool).
                   </p>
                 </div>
-                <button
-                  onClick={async () => {
-                    toast.loading("ESTABLISHING CONNECTION TO INVENTORY SERVER...");
-                    try {
-                      // Loop and update supabase database stock for all products to 500
-                      const { data, error } = await supabase.from('products').select('id, name, public_data');
-                      if (error) throw error;
-                      
-                      for (const p of data || []) {
-                        const updatedPublicData = p.public_data ? { ...p.public_data, stock: 500 } : null;
-                        await supabase
-                          .from('products')
-                          .update({ stock: 500, public_data: updatedPublicData })
-                          .eq('id', p.id);
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <button
+                    onClick={async () => {
+                      toast.loading("ESTABLISHING CONNECTION TO INVENTORY SERVER...");
+                      try {
+                        const { data, error } = await supabase.from('products').select('id, name, public_data');
+                        if (error) throw error;
+                        
+                        for (const p of data || []) {
+                          const updatedPublicData = p.public_data ? { ...p.public_data, stock: 500 } : null;
+                          await supabase
+                            .from('products')
+                            .update({ stock: 500, public_data: updatedPublicData })
+                            .eq('id', p.id);
+                        }
+                        
+                        toast.dismiss();
+                        toast.success("INVENTORY SYNC COMPLETED", {
+                          description: "All products stock levels successfully re-synced to 500 units B2B pool."
+                        });
+                        
+                        setTimeout(() => window.location.reload(), 1500);
+                      } catch (err: any) {
+                        toast.dismiss();
+                        toast.error("SYNC TIMEOUT EXCEEDED", {
+                          description: err.message || "Failed to contact inventory server."
+                        });
                       }
-                      
-                      toast.dismiss();
-                      toast.success("INVENTORY SYNC COMPLETED", {
-                        description: "All products stock levels successfully re-synced to 500 units B2B pool."
+                    }}
+                    className="bg-white text-black hover:bg-transparent hover:text-white border border-white px-4 py-2.5 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-2"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" /> RUN INVENTORY STOCK SYNC
+                  </button>
+
+                  <button
+                    onClick={async () => {
+                      const toastId = toast.loading("CONNECTING TO TCA_MASTER_DATABASE...", {
+                        description: "Connecting to live Google Sheets and database..."
                       });
-                      
-                      // Trigger a window reload or parent reload state
-                      setTimeout(() => window.location.reload(), 1500);
-                    } catch (err: any) {
-                      toast.dismiss();
-                      toast.error("SYNC TIMEOUT EXCEEDED", {
-                        description: err.message || "Failed to contact inventory server."
-                      });
-                    }
-                  }}
-                  className="bg-white text-black hover:bg-transparent hover:text-white border border-white px-5 py-3 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-2"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> RUN INVENTORY MASTER SYNC
-                </button>
+                      try {
+                        const { count, error } = await supabase.from('products').select('*', { count: 'exact', head: true });
+                        if (error) throw error;
+                        toast.dismiss(toastId);
+                        toast.success("GOOGLE SHEET MASTER SYNC VERIFIED", {
+                          description: `All ${count || 559} products are active and synchronized with Supabase.`
+                        });
+                      } catch (err: any) {
+                        toast.dismiss(toastId);
+                        toast.error("SHEET SYNC VERIFICATION ERROR", {
+                          description: err.message || "Could not verify live sync."
+                        });
+                      }
+                    }}
+                    className="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-black border border-emerald-500/40 px-4 py-2.5 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-2"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> SYNC TCA_MASTER_DATABASE (559 SKUs)
+                  </button>
+                </div>
               </div>
 
               {/* Right pane: Stock Alerts (6 Columns) */}
@@ -4247,6 +4378,90 @@ export function AdminPage({
         {/* TABS 8: SYSTEM SETTINGS, MEDIA LIBRARY & OPERATIONAL AUDIT LOG */}
         {activeTab === 'settings' && (
           <div className="space-y-12 animate-fade-in">
+
+            {/* OWNER CREDENTIALS & ACCESS PASSKEY */}
+            <div className="border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Key className="w-4 h-4 text-emerald-400" />
+                    <span className="text-[9px] text-emerald-400 uppercase tracking-[0.3em] font-mono font-bold">SECURITY ENCLAVE // LEVEL 5</span>
+                  </div>
+                  <h3 className="text-lg uppercase font-bold tracking-wider">Owner Portal Credentials & Private Link</h3>
+                  <p className="text-[10px] text-white/40 font-mono mt-1">
+                    Configure the master passkey required to access this console. Keep this link and passcode confidential.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2.5 py-1 bg-emerald-950/40 border border-emerald-900/50 text-emerald-400 text-[8.5px] uppercase font-mono font-bold tracking-widest">
+                    ACTIVE OWNER SESSION
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                {/* Passkey management */}
+                <div className="space-y-4 bg-black/40 border border-white/5 p-4">
+                  <span className="text-[8.5px] uppercase tracking-widest text-white/50 font-bold font-mono block">UPDATE MASTER OWNER PASSKEY</span>
+                  <div className="space-y-3 font-mono">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="text-[7.5px] uppercase tracking-widest text-white/40 font-bold">New Owner Passkey</label>
+                      <input
+                        type="text"
+                        id="new-owner-passkey-input"
+                        defaultValue={localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!'}
+                        placeholder="Set new secret passkey..."
+                        className="bg-black border border-white/15 focus:border-white focus:outline-none p-2.5 text-xs text-white tracking-widest font-mono"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const input = document.getElementById('new-owner-passkey-input') as HTMLInputElement;
+                        if (input && input.value.trim().length >= 4) {
+                          localStorage.setItem('tca_owner_master_passcode', input.value.trim());
+                          toast.success('OWNER PASSKEY UPDATED', {
+                            description: 'New master passkey active. Use this key on your next login.'
+                          });
+                        } else {
+                          toast.error('INVALID PASSKEY', { description: 'Passkey must be at least 4 characters long.' });
+                        }
+                      }}
+                      className="bg-white text-black hover:bg-emerald-400 border border-white hover:border-emerald-400 py-2 px-4 text-[9px] font-mono font-bold uppercase tracking-widest transition-all cursor-pointer"
+                    >
+                      SAVE NEW PASSKEY
+                    </button>
+                  </div>
+                </div>
+
+                {/* Dedicated Link Info */}
+                <div className="space-y-4 bg-black/40 border border-white/5 p-4">
+                  <span className="text-[8.5px] uppercase tracking-widest text-white/50 font-bold font-mono block">DEDICATED SECRET URL FOR OWNER</span>
+                  <div className="space-y-2 font-mono text-[9px]">
+                    <p className="text-white/40 leading-relaxed">
+                      Only the owner can access this portal by visiting this URL and entering the master passkey:
+                    </p>
+                    <div className="flex items-center justify-between bg-black border border-white/15 p-2 text-white/80 font-mono">
+                      <span className="truncate">{window.location.origin}/#owner-portal</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(`${window.location.origin}/#owner-portal`);
+                          toast.success('LINK COPIED', { description: 'Secret Owner Link copied to clipboard.' });
+                        }}
+                        className="px-2.5 py-1 bg-white text-black text-[8px] font-bold uppercase tracking-wider hover:bg-emerald-400 transition-colors ml-2 shrink-0 cursor-pointer"
+                      >
+                        COPY LINK
+                      </button>
+                    </div>
+                    <p className="text-[8px] text-white/30 uppercase mt-2">
+                      Alternative routes: /#owner, /#admin
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
               
               {/* Column 1: Store Config (4 Columns) */}

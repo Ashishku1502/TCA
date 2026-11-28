@@ -288,6 +288,16 @@ export function Footer({ onPlayVideo, onSubscribeEmail, onAdminToggle, onNavigat
               <button onClick={() => onNavigate?.('cookie')} className="hover:opacity-100 transition-opacity cursor-pointer focus:outline-none uppercase">Cookie Policy</button>
               <button onClick={() => onNavigate?.('gdpr')} className="hover:opacity-100 transition-opacity cursor-pointer focus:outline-none uppercase">GDPR</button>
               <button onClick={() => onNavigate?.('disclaimer')} className="hover:opacity-100 transition-opacity cursor-pointer focus:outline-none uppercase">Disclaimers</button>
+              <button 
+                onClick={() => {
+                  window.location.hash = 'owner-portal';
+                  onAdminToggle?.();
+                }} 
+                className="hover:opacity-100 hover:text-white transition-all cursor-pointer focus:outline-none uppercase text-white/30 flex items-center gap-1 font-mono tracking-wider ml-1"
+                title="Restricted Owner Access Portal"
+              >
+                [ 🔒 OWNER ACCESS ]
+              </button>
             </div>
           </div>
         </div>

@@ -2009,12 +2009,21 @@ export default function App() {
       const isCtrlAltA = e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a';
       if (isCtrlShiftA || isCtrlAltA) {
         e.preventDefault();
-        setCurrentPage((prev) => (prev === 'admin' ? 'home' : 'admin'));
-        toast.info('Admin Dashboard', {
-          description: 'Switched to the admin screen.',
+        setCurrentPage((prev) => {
+          const next = prev === 'admin' ? 'home' : 'admin';
+          window.location.hash = next === 'admin' ? 'owner-portal' : '';
+          return next;
+        });
+        toast.info('Owner Portal Triggered', {
+          description: 'Owner authentication gate active.',
           style: { fontFamily: "'Inter', sans-serif" }
         });
       }
+    };
+
+    const isOwnerPortalRoute = (h: string, p: string) => {
+      return h.startsWith('#admin') || h.startsWith('#owner') || h.startsWith('#owner-portal') || 
+             p === '/admin' || p === '/owner' || p === '/owner-portal';
     };
 
     const parseAdminUrlParams = () => {
@@ -2028,7 +2037,7 @@ export default function App() {
         conversationId = searchParams.get('conversationId');
       }
 
-      // 2. Fallback to parsing search params embedded in hash if any (e.g. #admin?tab=inbox...)
+      // 2. Fallback to parsing search params embedded in hash if any (e.g. #owner-portal?tab=inbox...)
       if (!tab || !conversationId) {
         const hash = window.location.hash;
         const qIndex = hash.indexOf('?');
@@ -2043,7 +2052,10 @@ export default function App() {
     };
 
     const handleHashChange = () => {
-      if (window.location.hash.startsWith('#admin')) {
+      const hash = window.location.hash;
+      const path = window.location.pathname;
+
+      if (isOwnerPortalRoute(hash, path)) {
         setCurrentPage('admin');
         const { tab, conversationId } = parseAdminUrlParams();
         if (tab) {
@@ -2066,7 +2078,10 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('hashchange', handleHashChange);
 
-    if (window.location.hash.startsWith('#admin')) {
+    const initialHash = window.location.hash;
+    const initialPath = window.location.pathname;
+
+    if (isOwnerPortalRoute(initialHash, initialPath)) {
       setCurrentPage('admin');
       const { tab, conversationId } = parseAdminUrlParams();
       if (tab) {
