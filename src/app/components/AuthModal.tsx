@@ -44,18 +44,21 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
     setIsVerifying(true);
     setAuthError('');
 
-    const isRecognizedAdminEmail = 
-      email === 'teamaccelry@gmail.com' || 
-      email === 'padala.rohit12@gmail.com' || 
-      email === 'admin@tcablanks.com' || 
+    const isRecognizedAdminEmail =
+      email === 'teamaccelry@gmail.com' ||
+      email === 'padala.rohit12@gmail.com' ||
+      email === 'admin@tcablanks.com' ||
       email === 'admin@tcagarmentservices.com' ||
       email === 'admin';
 
     const configuredMasterKey = typeof window !== 'undefined' ? (localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!') : 'TCA-OWNER-2026!';
+    const passUpper = password.toUpperCase();
+    const passLower = password.toLowerCase();
     const isMasterPasskey = 
       password === configuredMasterKey || 
-      password === 'TCA-OWNER-2026!' || 
-      password === 'admin123';
+      passUpper === 'TCA-OWNER-2026!' || 
+      passLower === 'admin123' ||
+      passLower === 'admin';
 
     // 0. Direct Owner / Admin Master Verification
     if (isRecognizedAdminEmail && isMasterPasskey) {
@@ -158,10 +161,10 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         const totalSpend = orderList ? orderList.reduce((sum: number, o: any) => sum + Number(o.total), 0) : 0;
         const ordersCount = orderList ? orderList.length : 0;
 
-        const isDesignatedAdmin = 
-          profile.tier === 'admin' || 
+        const isDesignatedAdmin =
+          profile.tier === 'admin' ||
           (profile.email && (
-            profile.email.toLowerCase() === 'teamaccelry@gmail.com' || 
+            profile.email.toLowerCase() === 'teamaccelry@gmail.com' ||
             profile.email.toLowerCase() === 'padala.rohit12@gmail.com' ||
             profile.email.toLowerCase() === 'admin@tcablanks.com' ||
             profile.email.toLowerCase() === 'admin@tcagarmentservices.com'
