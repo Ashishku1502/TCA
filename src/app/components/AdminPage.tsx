@@ -7,7 +7,7 @@ import {
   Sliders, AlertTriangle, Eye, Sparkles, ShoppingBag, Terminal,
   Package, Crown, Activity, Image, TestTube, CreditCard, Truck, MapPin,
   TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, CheckCheck, FileSpreadsheet,
-  Download, Filter, ArrowUpDown, SlidersHorizontal
+  Download, Filter, ArrowUpDown, SlidersHorizontal, Palette
 } from 'lucide-react';
 import { 
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
@@ -77,6 +77,161 @@ const calculateStatisticalSignificance = (
     significant,
     confidence
   };
+};
+
+/* ─────────────────────── OWNER THEMES & HARD COLOR PALETTES ─────────────────────── */
+
+type AdminThemeMode = 'stealth' | 'cyber-volt' | 'amber-hazard' | 'crimson-core' | 'cobalt-titanium' | 'acid-violet';
+
+interface AdminThemeConfig {
+  id: AdminThemeMode;
+  name: string;
+  tag: string;
+  dotColor: string;
+  accentText: string;
+  accentBg: string;
+  accentBorder: string;
+  accentBorderSubtle: string;
+  accentGlow: string;
+  badgeBg: string;
+  badgeText: string;
+  rootBg: string;
+  cardBg: string;
+  headerBg: string;
+  activeTabBg: string;
+  activeTabText: string;
+  gridGlow: string;
+  tableHeaderBg: string;
+  buttonClass: string;
+}
+
+const ADMIN_THEMES: Record<AdminThemeMode, AdminThemeConfig> = {
+  'stealth': {
+    id: 'stealth',
+    name: 'Stealth Onyx',
+    tag: 'BRUTALIST MONOCHROME',
+    dotColor: '#ffffff',
+    accentText: 'text-white',
+    accentBg: 'bg-white text-black',
+    accentBorder: 'border-white/20',
+    accentBorderSubtle: 'border-white/10',
+    accentGlow: 'shadow-[0_0_20px_rgba(255,255,255,0.12)]',
+    badgeBg: 'bg-white/10 border-white/20',
+    badgeText: 'text-white',
+    rootBg: 'bg-[#070708]',
+    cardBg: 'bg-[#0c0c0e]',
+    headerBg: 'bg-[#070708]/95',
+    activeTabBg: 'bg-[#f4f4f0] text-black',
+    activeTabText: 'text-black',
+    gridGlow: 'bg-white/5',
+    tableHeaderBg: 'bg-black/60',
+    buttonClass: 'bg-white text-black hover:bg-white/90 border border-white',
+  },
+  'cyber-volt': {
+    id: 'cyber-volt',
+    name: 'Cyber Volt',
+    tag: 'TACTICAL NEON EMERALD',
+    dotColor: '#10b981',
+    accentText: 'text-emerald-400',
+    accentBg: 'bg-emerald-400 text-black',
+    accentBorder: 'border-emerald-500/40',
+    accentBorderSubtle: 'border-emerald-500/15',
+    accentGlow: 'shadow-[0_0_30px_rgba(16,185,129,0.22)]',
+    badgeBg: 'bg-emerald-950/60 border-emerald-500/40',
+    badgeText: 'text-emerald-400',
+    rootBg: 'bg-[#020805]',
+    cardBg: 'bg-[#04120a]',
+    headerBg: 'bg-[#020805]/95',
+    activeTabBg: 'bg-emerald-400 text-black',
+    activeTabText: 'text-black',
+    gridGlow: 'bg-emerald-500/15',
+    tableHeaderBg: 'bg-emerald-950/40',
+    buttonClass: 'bg-emerald-400 text-black hover:bg-emerald-300 border border-emerald-400',
+  },
+  'amber-hazard': {
+    id: 'amber-hazard',
+    name: 'Amber Hazard',
+    tag: 'INDUSTRIAL CAUTION GOLD',
+    dotColor: '#f59e0b',
+    accentText: 'text-amber-400',
+    accentBg: 'bg-amber-400 text-black',
+    accentBorder: 'border-amber-500/40',
+    accentBorderSubtle: 'border-amber-500/15',
+    accentGlow: 'shadow-[0_0_30px_rgba(245,158,11,0.22)]',
+    badgeBg: 'bg-amber-950/60 border-amber-500/40',
+    badgeText: 'text-amber-400',
+    rootBg: 'bg-[#080602]',
+    cardBg: 'bg-[#120d04]',
+    headerBg: 'bg-[#080602]/95',
+    activeTabBg: 'bg-amber-400 text-black',
+    activeTabText: 'text-black',
+    gridGlow: 'bg-amber-500/15',
+    tableHeaderBg: 'bg-amber-950/40',
+    buttonClass: 'bg-amber-400 text-black hover:bg-amber-300 border border-amber-400',
+  },
+  'crimson-core': {
+    id: 'crimson-core',
+    name: 'Crimson Core',
+    tag: 'DEFCON LASER REDLINE',
+    dotColor: '#ef4444',
+    accentText: 'text-red-400',
+    accentBg: 'bg-red-500 text-white',
+    accentBorder: 'border-red-500/40',
+    accentBorderSubtle: 'border-red-500/15',
+    accentGlow: 'shadow-[0_0_30px_rgba(239,68,68,0.22)]',
+    badgeBg: 'bg-red-950/60 border-red-500/40',
+    badgeText: 'text-red-400',
+    rootBg: 'bg-[#080203]',
+    cardBg: 'bg-[#140406]',
+    headerBg: 'bg-[#080203]/95',
+    activeTabBg: 'bg-red-500 text-white',
+    activeTabText: 'text-white',
+    gridGlow: 'bg-red-500/15',
+    tableHeaderBg: 'bg-red-950/40',
+    buttonClass: 'bg-red-500 text-white hover:bg-red-600 border border-red-500',
+  },
+  'cobalt-titanium': {
+    id: 'cobalt-titanium',
+    name: 'Cobalt Cryo',
+    tag: 'AEROSPACE HYPER CYAN',
+    dotColor: '#06b6d4',
+    accentText: 'text-cyan-400',
+    accentBg: 'bg-cyan-400 text-black',
+    accentBorder: 'border-cyan-500/40',
+    accentBorderSubtle: 'border-cyan-500/15',
+    accentGlow: 'shadow-[0_0_30px_rgba(6,182,212,0.22)]',
+    badgeBg: 'bg-cyan-950/60 border-cyan-500/40',
+    badgeText: 'text-cyan-400',
+    rootBg: 'bg-[#02060d]',
+    cardBg: 'bg-[#040e1f]',
+    headerBg: 'bg-[#02060d]/95',
+    activeTabBg: 'bg-cyan-400 text-black',
+    activeTabText: 'text-black',
+    gridGlow: 'bg-cyan-500/15',
+    tableHeaderBg: 'bg-cyan-950/40',
+    buttonClass: 'bg-cyan-400 text-black hover:bg-cyan-300 border border-cyan-400',
+  },
+  'acid-violet': {
+    id: 'acid-violet',
+    name: 'Acid Violet',
+    tag: 'UNDERGROUND VOID PURPLE',
+    dotColor: '#a855f7',
+    accentText: 'text-purple-400',
+    accentBg: 'bg-purple-400 text-black',
+    accentBorder: 'border-purple-500/40',
+    accentBorderSubtle: 'border-purple-500/15',
+    accentGlow: 'shadow-[0_0_30px_rgba(168,85,247,0.22)]',
+    badgeBg: 'bg-purple-950/60 border-purple-500/40',
+    badgeText: 'text-purple-400',
+    rootBg: 'bg-[#07020a]',
+    cardBg: 'bg-[#120419]',
+    headerBg: 'bg-[#07020a]/95',
+    activeTabBg: 'bg-purple-400 text-black',
+    activeTabText: 'text-black',
+    gridGlow: 'bg-purple-500/15',
+    tableHeaderBg: 'bg-purple-950/40',
+    buttonClass: 'bg-purple-400 text-black hover:bg-purple-300 border border-purple-400',
+  }
 };
 
 /* ─────────────────────── STATIC ANALYTICS DATA REMOVED (NOW LIVE DATA) ─────────────────────── */
@@ -266,6 +421,30 @@ export function AdminPage({
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
+
+  /* ─────────────────────── THEME & HARD COLOR MATRIX STATES ─────────────────────── */
+  const [adminTheme, setAdminTheme] = useState<AdminThemeMode>(() => {
+    return (localStorage.getItem('tca_admin_theme') as AdminThemeMode) || 'stealth';
+  });
+  const [highContrastMode, setHighContrastMode] = useState<boolean>(() => {
+    return localStorage.getItem('tca_admin_high_contrast') === 'true';
+  });
+  const [showGridBackdrop, setShowGridBackdrop] = useState<boolean>(() => {
+    return localStorage.getItem('tca_admin_grid_backdrop') !== 'false';
+  });
+  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
+
+  const curTheme = ADMIN_THEMES[adminTheme] || ADMIN_THEMES.stealth;
+
+  const handleSelectTheme = (mode: AdminThemeMode) => {
+    setAdminTheme(mode);
+    localStorage.setItem('tca_admin_theme', mode);
+    toast.success(`THEME MATRIX SHIFTED: ${ADMIN_THEMES[mode].name.toUpperCase()}`, {
+      description: `Active palette shifted to ${ADMIN_THEMES[mode].tag}`,
+      style: { fontFamily: "'Outfit', sans-serif" }
+    });
+    setIsThemeMenuOpen(false);
+  };
 
   useEffect(() => {
     // 0. Auto-verify URL secret passkey or key parameter (1-click owner link)
@@ -1722,30 +1901,49 @@ export function AdminPage({
 
   if (!isAdminAuthenticated) {
     return (
-      <div className="w-full min-h-screen bg-[#070708] flex items-center justify-center p-4 sm:p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden">
+      <div className={`w-full min-h-screen ${curTheme.rootBg} flex items-center justify-center p-4 sm:p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden transition-colors duration-500`}>
         {/* Subtle grid backdrop & glow */}
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:32px_32px] opacity-70 pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-red-950/10 rounded-full blur-[140px] pointer-events-none" />
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] ${curTheme.gridGlow} rounded-full blur-[140px] pointer-events-none`} />
 
         <motion.div
           initial={{ opacity: 0, y: 25, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: 'spring', damping: 26, stiffness: 200 }}
-          className="w-full max-w-md bg-[#0c0c0e]/95 backdrop-blur-xl border border-white/10 p-7 sm:p-9 shadow-2xl relative z-10 space-y-7"
+          className={`w-full max-w-md ${curTheme.cardBg}/95 backdrop-blur-xl border ${curTheme.accentBorderSubtle} p-7 sm:p-9 shadow-2xl relative z-10 space-y-7`}
         >
+          {/* Theme Palette Bar Top Right */}
+          <div className="flex items-center justify-between pb-3 border-b border-white/10 font-mono text-[8px] text-white/40 uppercase">
+            <span className="flex items-center gap-1.5 font-bold tracking-widest text-white/50">
+              <Palette className={`w-3 h-3 ${curTheme.accentText}`} /> THEME: {curTheme.name}
+            </span>
+            <div className="flex items-center gap-1">
+              {Object.values(ADMIN_THEMES).map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => handleSelectTheme(th.id)}
+                  title={`Switch to ${th.name}`}
+                  className={`w-3 h-3 rounded-full border transition-all cursor-pointer ${adminTheme === th.id ? 'border-white scale-125' : 'border-white/20 opacity-60 hover:opacity-100'}`}
+                  style={{ backgroundColor: th.dotColor }}
+                />
+              ))}
+            </div>
+          </div>
+
           {/* Header */}
           <div className="space-y-3 text-center">
             <div className="relative inline-block mx-auto mb-1">
-              <div className="w-14 h-14 border border-white/15 bg-white/[0.04] flex items-center justify-center rounded-none relative">
-                <Lock className="w-6 h-6 text-white" />
+              <div className={`w-14 h-14 border ${curTheme.accentBorder} bg-white/[0.04] flex items-center justify-center rounded-none relative`}>
+                <Lock className={`w-6 h-6 ${curTheme.accentText}`} />
                 <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping" />
                 <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full" />
               </div>
             </div>
 
-            <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-red-950/40 border border-red-900/50 text-red-400 text-[8.5px] uppercase font-mono tracking-widest">
-              <ShieldCheck className="w-3 h-3 text-red-400" />
-              <span>OWNER GATE // RESTRICTED ACCESS ONLY</span>
+            <div className={`inline-flex items-center gap-2 px-2.5 py-1 ${curTheme.badgeBg} ${curTheme.badgeText} text-[8.5px] uppercase font-mono tracking-widest border`}>
+              <ShieldCheck className="w-3 h-3" />
+              <span>OWNER GATE // {curTheme.tag}</span>
             </div>
 
             <h2 className="text-xl sm:text-2xl uppercase font-extrabold tracking-[0.2em] text-white">
@@ -1831,7 +2029,7 @@ export function AdminPage({
             <button
               type="submit"
               disabled={isAuthenticating}
-              className="w-full bg-[#f4f4f0] text-black hover:bg-white/90 border border-white py-3.5 px-4 font-bold tracking-[0.2em] text-[10.5px] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none shadow-lg active:scale-[0.99]"
+              className={`w-full ${curTheme.buttonClass} py-3.5 px-4 font-bold tracking-[0.2em] text-[10.5px] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none shadow-lg active:scale-[0.99]`}
             >
               {isAuthenticating ? (
                 <>
@@ -1887,14 +2085,17 @@ export function AdminPage({
   }
 
   return (
-    <div className="w-full bg-[#0a0a0a] min-h-screen text-[#f4f4f0] font-['Outfit'] select-none">
+    <div className={`w-full ${curTheme.rootBg} min-h-screen text-[#f4f4f0] font-['Outfit'] select-none relative transition-colors duration-500`}>
+      {showGridBackdrop && (
+        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:32px_32px] opacity-70 pointer-events-none fixed" />
+      )}
       
       {/* HEADER SECTION NAVBAR */}
-      <header className="w-full bg-[#0a0a0a]/90 backdrop-blur-md border-b border-white/10 px-6 sm:px-12 py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6">
+      <header className={`w-full ${curTheme.headerBg} backdrop-blur-md border-b ${highContrastMode ? 'border-white/40 border-b-2' : curTheme.accentBorderSubtle} px-6 sm:px-12 py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative z-20`}>
         <div className="flex items-center gap-4">
           <button 
             onClick={onBackToHome}
-            className="w-10 h-10 border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all group"
+            className={`w-10 h-10 border ${curTheme.accentBorderSubtle} flex items-center justify-center hover:bg-white hover:text-black transition-all group cursor-pointer`}
           >
             <ArrowLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
           </button>
@@ -1902,30 +2103,30 @@ export function AdminPage({
             <div className="flex items-center gap-3">
               <h1 className="text-xl uppercase font-bold tracking-[0.2em] flex items-center gap-2">
                 TCA OPERATIONAL MATRIX
-                <span className="text-[9px] bg-red-950/60 text-red-500 border border-red-900/60 px-2 py-0.5 tracking-widest font-extrabold uppercase animate-pulse">
-                  SYS_ROOT
+                <span className={`text-[9px] ${curTheme.badgeBg} ${curTheme.accentText} border px-2 py-0.5 tracking-widest font-extrabold uppercase animate-pulse`}>
+                  {curTheme.tag.split(' ')[0]}_ROOT
                 </span>
               </h1>
             </div>
             <p className="text-[10px] text-white/40 tracking-[0.1em] font-light uppercase mt-1.5 flex items-center gap-1.5 font-mono">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> Confirmed Styling, Sizing & Real-Time Connection Active
+              <ShieldCheck className={`w-3.5 h-3.5 ${curTheme.accentText}`} /> Theme: <span className={`${curTheme.accentText} font-bold`}>{curTheme.name}</span> // Real-Time Connection Active
             </p>
           </div>
         </div>
 
-        {/* TABS CONTROLLER WITH DISCONNECT SESSION */}
+        {/* TABS CONTROLLER WITH THEME SELECTOR & DISCONNECT */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
           <div className="flex flex-wrap border border-white/10 bg-black/40 p-1 w-full sm:w-auto gap-y-1">
             {(['analytics', 'inventory', 'orders', 'customers', 'support', 'campaign', 'leads', 'settings'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`flex-grow sm:flex-none py-2 px-3.5 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase relative transition-colors duration-300 ${activeTab === tab ? 'text-black z-10' : 'text-white/40 hover:text-white'}`}
+                className={`flex-grow sm:flex-none py-2 px-3.5 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase relative transition-colors duration-300 ${activeTab === tab ? `${curTheme.activeTabText} z-10` : 'text-white/40 hover:text-white cursor-pointer'}`}
               >
                 {activeTab === tab && (
                   <motion.div
                     layoutId="activeAdminTab"
-                    className="absolute inset-0 bg-[#f4f4f0] -z-10"
+                    className={`absolute inset-0 ${curTheme.activeTabBg} -z-10`}
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                   />
                 )}
@@ -1936,9 +2137,45 @@ export function AdminPage({
             ))}
           </div>
 
+          {/* THEME MATRIX SELECTOR DROPDOWN */}
+          <div className="relative">
+            <button
+              onClick={() => setIsThemeMenuOpen(!isThemeMenuOpen)}
+              className={`flex items-center gap-2 px-3 py-2 border ${curTheme.accentBorder} bg-black/60 text-[9px] font-mono font-bold uppercase tracking-widest hover:border-white transition-all cursor-pointer h-full`}
+              title="Switch Owner Console Theme Palette"
+            >
+              <Palette className={`w-3.5 h-3.5 ${curTheme.accentText}`} />
+              <span className="hidden md:inline text-white/50">THEME:</span>
+              <span className={curTheme.accentText}>{curTheme.name}</span>
+              <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/20" style={{ backgroundColor: curTheme.dotColor }} />
+            </button>
+
+            {isThemeMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 w-64 bg-[#0a0a0c]/98 border border-white/20 p-2 shadow-2xl z-50 backdrop-blur-xl space-y-1 font-mono">
+                <div className="px-2 py-1.5 border-b border-white/10 flex justify-between items-center text-[8px] text-white/40 uppercase tracking-widest font-bold">
+                  <span>SELECT PALETTE MATRIX</span>
+                  <span className={curTheme.accentText}>HARD THEMES</span>
+                </div>
+                {Object.values(ADMIN_THEMES).map((th) => (
+                  <button
+                    key={th.id}
+                    onClick={() => handleSelectTheme(th.id)}
+                    className={`w-full flex items-center justify-between px-2.5 py-2 text-left text-[9px] uppercase tracking-wider transition-all cursor-pointer ${adminTheme === th.id ? `${th.badgeBg} ${th.accentText} font-bold` : 'text-white/60 hover:text-white hover:bg-white/5'}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/20" style={{ backgroundColor: th.dotColor }} />
+                      <span>{th.name}</span>
+                    </div>
+                    <span className="text-[7.5px] opacity-50 font-mono">{th.tag.split(' ')[0]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
           <button
             onClick={handleLogout}
-            className="text-[9px] tracking-widest uppercase border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white px-4 py-2.5 transition-all font-mono font-bold self-end sm:self-auto h-full"
+            className="text-[9px] tracking-widest uppercase border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white px-4 py-2.5 transition-all font-mono font-bold self-end sm:self-auto h-full cursor-pointer"
           >
             [ DISCONNECT_SESSION ]
           </button>
@@ -4794,6 +5031,123 @@ export function AdminPage({
                       Alternative routes: /#owner, /#admin
                     </p>
                   </div>
+                </div>
+              </div>
+            </div>
+
+            {/* HARD THEME & COLOR MATRIX CONTROLLER */}
+            <div className={`border ${curTheme.accentBorderSubtle} bg-[#0d0d0e] p-6 sm:p-8 space-y-6 relative overflow-hidden`}>
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Palette className={`w-4 h-4 ${curTheme.accentText}`} />
+                    <span className={`text-[9px] ${curTheme.accentText} uppercase tracking-[0.3em] font-mono font-bold`}>
+                      VISUAL TELEMETRY // PALETTE ENGINE
+                    </span>
+                  </div>
+                  <h3 className="text-lg uppercase font-bold tracking-wider">Owner Console Themes & Hard Contrast</h3>
+                  <p className="text-[10px] text-white/40 font-mono mt-1">
+                    Select your operational matrix theme and customize contrast, radar grid backdrop, and brutalist color accents.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2.5 py-1 ${curTheme.badgeBg} ${curTheme.accentText} text-[8.5px] uppercase font-mono font-bold tracking-widest`}>
+                    ACTIVE: {curTheme.name.toUpperCase()}
+                  </span>
+                </div>
+              </div>
+
+              {/* 6 Hard Theme Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {Object.values(ADMIN_THEMES).map((th) => {
+                  const isSelected = adminTheme === th.id;
+                  return (
+                    <div
+                      key={th.id}
+                      onClick={() => handleSelectTheme(th.id)}
+                      className={`p-4 border transition-all cursor-pointer relative overflow-hidden group select-none ${
+                        isSelected 
+                          ? `${th.accentBorder} bg-black/90 ring-1 ring-white/40 shadow-lg` 
+                          : 'border-white/10 bg-black/40 hover:border-white/30 hover:bg-black/60'
+                      }`}
+                    >
+                      {isSelected && (
+                        <div className="absolute top-0 right-0 w-8 h-8 flex items-center justify-center bg-white/10 border-b border-l border-white/20">
+                          <Check className="w-3.5 h-3.5 text-white" />
+                        </div>
+                      )}
+                      <div className="flex items-center gap-2.5 mb-2">
+                        <span className="w-3.5 h-3.5 rounded-full border border-white/30 shadow-sm shrink-0" style={{ backgroundColor: th.dotColor }} />
+                        <span className="text-xs uppercase font-extrabold tracking-wider text-white truncate">{th.name}</span>
+                      </div>
+                      <span className={`text-[8px] uppercase tracking-widest font-mono block mb-3 font-bold ${th.accentText}`}>
+                        {th.tag}
+                      </span>
+                      {/* Mini visual mockup bar */}
+                      <div className="flex items-center gap-1.5 pt-2 border-t border-white/5">
+                        <span className="h-2 flex-1 rounded-none shadow-sm" style={{ backgroundColor: th.dotColor }} />
+                        <span className="h-2 w-8 bg-white/25 rounded-none" />
+                        <span className="h-2 w-4 bg-white/10 rounded-none" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Display & Contrast Controls */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div className="p-4 bg-black/40 border border-white/5 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[9px] uppercase tracking-widest text-white/70 font-mono font-bold block">
+                      HIGH CONTRAST BRUTALIST MODE
+                    </span>
+                    <p className="text-[8px] text-white/35 font-mono">
+                      Thickens border lines to 2px, maximizes text luminescence, and sets stark raw contrast.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !highContrastMode;
+                      setHighContrastMode(next);
+                      localStorage.setItem('tca_admin_high_contrast', String(next));
+                      toast.success(next ? 'HIGH CONTRAST ACTIVE' : 'STANDARD CONTRAST RESTORED');
+                    }}
+                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${
+                      highContrastMode 
+                        ? `${curTheme.accentBg} border-white` 
+                        : 'border-white/20 text-white/50 hover:text-white'
+                    }`}
+                  >
+                    {highContrastMode ? '[ ENABLED ]' : '[ DISABLED ]'}
+                  </button>
+                </div>
+
+                <div className="p-4 bg-black/40 border border-white/5 flex items-center justify-between">
+                  <div className="space-y-1">
+                    <span className="text-[9px] uppercase tracking-widest text-white/70 font-mono font-bold block">
+                      CYBER GRID BACKDROP
+                    </span>
+                    <p className="text-[8px] text-white/35 font-mono">
+                      Projects tactical 32px telemetry coordinate grid matrix across dashboard background.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showGridBackdrop;
+                      setShowGridBackdrop(next);
+                      localStorage.setItem('tca_admin_grid_backdrop', String(next));
+                      toast.success(next ? 'GRID MATRIX VISIBLE' : 'GRID MATRIX HIDDEN');
+                    }}
+                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${
+                      showGridBackdrop 
+                        ? `${curTheme.accentBg} border-white` 
+                        : 'border-white/20 text-white/50 hover:text-white'
+                    }`}
+                  >
+                    {showGridBackdrop ? '[ ENABLED ]' : '[ DISABLED ]'}
+                  </button>
                 </div>
               </div>
             </div>

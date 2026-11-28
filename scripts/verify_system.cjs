@@ -69,7 +69,7 @@ function checkRoute(routePath) {
   }
 
   console.log("\n=== 2. VERIFYING DATABASE FUNCTIONS & TABLES ===");
-  
+
   // 1. Products
   const { data: products, error: pErr } = await supabase.from('products').select('id, name, price, stock').limit(3);
   console.log(`Products Table:       ${!pErr && products?.length > 0 ? '✓ OK' : '✗ FAIL'} (Sample count: ${products?.length}, Error: ${pErr?.message || 'None'})`);
