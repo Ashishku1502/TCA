@@ -41,9 +41,11 @@ const routes = [
   '/buying-guide'
 ];
 
+const PORT = process.env.PORT || 5174;
+
 function checkRoute(routePath) {
   return new Promise((resolve) => {
-    http.get('http://127.0.0.1:5173' + routePath, { headers: { 'Connection': 'close' } }, (res) => {
+    http.get(`http://127.0.0.1:${PORT}` + routePath, { headers: { 'Connection': 'close' } }, (res) => {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {

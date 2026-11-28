@@ -11,8 +11,8 @@ import sharp from 'sharp'
 function localCorsProxyPlugin() {
   return {
     name: 'local-cors-proxy',
-    configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
+    configureServer(server: any) {
+      server.middlewares.use(async (req: any, res: any, next: any) => {
         if (req.url?.startsWith('/api/proxy')) {
           const urlObj = new URL(req.url, `http://${req.headers.host}`);
           const targetUrl = urlObj.searchParams.get('url');
@@ -99,7 +99,7 @@ function localCorsProxyPlugin() {
 function figmaAssetResolver() {
   return {
     name: 'figma-asset-resolver',
-    resolveId(id) {
+    resolveId(id: string) {
       if (id.startsWith('figma:asset/')) {
         const filename = id.replace('figma:asset/', '')
         return path.resolve(__dirname, 'src/assets', filename)
@@ -129,7 +129,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks(id) {
+        manualChunks(id: string) {
           if (id.includes('node_modules')) {
             if (id.includes('react/') || id.includes('react-dom/') || id.includes('scheduler/')) {
               return 'vendor';

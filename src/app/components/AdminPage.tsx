@@ -82,7 +82,7 @@ const calculateStatisticalSignificance = (
 /* ─────────────────────── STATIC ANALYTICS DATA REMOVED (NOW LIVE DATA) ─────────────────────── */
 
 interface AdminPageProps {
-  activeUser?: Customer;
+  activeUser?: Customer | null;
   onBackToHome: () => void;
   products: CatalogProduct[];
   onAddProduct: (product: CatalogProduct) => void;
@@ -117,7 +117,7 @@ interface AdminPageProps {
   onUpdateWholesaleStatus: (userId: string, status: Customer['wholesaleStatus'], discount: number) => Promise<boolean>;
   onBroadcastNotification: (title: string, message: string, type: 'general' | 'promo' | 'drop' | 'wholesale') => Promise<boolean>;
   initialTab?: string;
-  initialConversationId?: string;
+  initialConversationId?: string | null;
   conversations?: any[];
   messages?: any[];
   onSendChatMessage?: (conversationId: string, text: string, channel: 'web' | 'sms' | 'email') => Promise<boolean | void>;
@@ -296,7 +296,7 @@ export function AdminPage({
     };
 
     // Check active Supabase session on mount
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }: any) => {
       if (session?.user) {
         const isAdmin = await checkAdminTier(session.user.id);
         if (isAdmin) {
@@ -309,7 +309,7 @@ export function AdminPage({
       setAuthLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event: any, session: any) => {
       if (session?.user) {
         const isAdmin = await checkAdminTier(session.user.id);
         if (isAdmin) {
@@ -571,7 +571,7 @@ export function AdminPage({
           table: 'messages',
           filter: `conversation_id=eq.${selectedConversationId}` 
         },
-        (payload) => {
+        (payload: any) => {
           setChatMessages(prev => {
             if (prev.some(m => m.id === payload.new.id)) return prev;
             return [...prev, payload.new];

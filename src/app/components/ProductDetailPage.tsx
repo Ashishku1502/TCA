@@ -198,7 +198,7 @@ export function ProductDetailPage({
         "price": price,
         "priceValidUntil": "2027-12-31",
         "itemCondition": "https://schema.org/NewCondition",
-        "availability": product.stock > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+        "availability": (product.stock ?? 10) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
         "seller": {
           "@type": "Organization",
           "name": "The Clothing Agency"

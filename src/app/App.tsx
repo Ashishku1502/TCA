@@ -850,7 +850,7 @@ export default function App() {
   useEffect(() => {
     // 1. Fetch initial catalog products from Supabase database
     supabase.from('products').select('*').limit(2000).order('created_at', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (error) {
           throw error;
         }
@@ -861,23 +861,23 @@ export default function App() {
           CATALOG_PRODUCTS.forEach(async (p) => {
             try {
               await supabase.from('products').insert(mapCatalogProductToDb(p));
-            } catch (err) {
+            } catch (err: any) {
               console.warn('Failed to seed default product to Supabase:', p.name, err);
             }
           });
           setProducts(CATALOG_PRODUCTS);
         }
       })
-      .catch((err) => {
+      .catch((err: any) => {
         console.error('Failed to load products from Supabase:', err.message || err);
         setProducts(CATALOG_PRODUCTS);
       });
 
     // Fetch initial orders from Supabase database
     supabase.from('orders').select('*')
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data && data.length > 0) {
-          const mappedOrders: Order[] = data.map(o => {
+          const mappedOrders: Order[] = data.map((o: any) => {
             let parsedItems: any[] = [];
             try {
               parsedItems = typeof o.items === 'string' ? JSON.parse(o.items) : (Array.isArray(o.items) ? o.items : []);
@@ -906,11 +906,11 @@ export default function App() {
           setOrders(mappedOrders);
         }
       })
-      .catch((err) => console.warn('Failed to query orders:', err));
+      .catch((err: any) => console.warn('Failed to query orders:', err));
 
     // Fetch initial store settings
     supabase.from('store_settings').select('*').eq('id', 'global_config').single()
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
           // Read from localStorage to check if there are newer visual studio overrides
           let localSettings: any = {};
@@ -1005,22 +1005,22 @@ export default function App() {
           } catch (e) {}
         }
       })
-      .catch((err) => console.warn('Could not query store_settings:', err));
+      .catch((err: any) => console.warn('Could not query store_settings:', err));
 
     // Fetch initial newsletter leads
     supabase.from('newsletter_leads').select('*').order('timestamp', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setNewsletterLeads(data.map(l => ({ email: l.email, timestamp: l.timestamp })));
+          setNewsletterLeads(data.map((l: any) => ({ email: l.email, timestamp: l.timestamp })));
         }
       })
-      .catch((err) => console.warn('Could not query newsletter_leads:', err));
+      .catch((err: any) => console.warn('Could not query newsletter_leads:', err));
 
     // Fetch initial sizing queries
     supabase.from('sizing_queries').select('*').order('timestamp', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setSizingQueries(data.map(q => ({
+          setSizingQueries(data.map((q: any) => ({
             height: Number(q.height),
             weight: Number(q.weight),
             preference: q.preference,
@@ -1029,13 +1029,13 @@ export default function App() {
           })));
         }
       })
-      .catch((err) => console.warn('Could not query sizing_queries:', err));
+      .catch((err: any) => console.warn('Could not query sizing_queries:', err));
 
     // Fetch initial promos from Supabase database
     supabase.from('promos').select('*').order('created_at', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setPromoCodes(data.map(p => ({
+          setPromoCodes(data.map((p: any) => ({
             id: p.id,
             code: p.code,
             type: p.type as any,
@@ -1049,13 +1049,13 @@ export default function App() {
           })));
         }
       })
-      .catch((err) => console.warn('Could not query promos:', err));
+      .catch((err: any) => console.warn('Could not query promos:', err));
 
     // Fetch initial activity log from Supabase database
     supabase.from('activity_log').select('*').order('timestamp', { ascending: false }).limit(100)
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setActivityLog(data.map(l => ({
+          setActivityLog(data.map((l: any) => ({
             id: l.id,
             action: l.action,
             detail: l.detail,
@@ -1064,13 +1064,13 @@ export default function App() {
           })));
         }
       })
-      .catch((err) => console.warn('Could not query activity_log:', err));
+      .catch((err: any) => console.warn('Could not query activity_log:', err));
 
     // Fetch initial media assets from Supabase database
     supabase.from('media_assets').select('*').order('uploaded_at', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setMediaAssets(data.map(a => ({
+          setMediaAssets(data.map((a: any) => ({
             id: a.id,
             name: a.name,
             url: a.url,
@@ -1081,11 +1081,11 @@ export default function App() {
           })));
         }
       })
-      .catch((err) => console.warn('Could not query media_assets:', err));
+      .catch((err: any) => console.warn('Could not query media_assets:', err));
 
     // Fetch initial A/B experiments from Supabase database
     supabase.from('ab_experiments').select('*')
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (error) {
           throw error;
         }
@@ -1126,7 +1126,7 @@ export default function App() {
           setExperiments(defaultExps);
         }
       })
-      .catch((err) => {
+      .catch((err: any) => {
         console.warn('Could not query ab_experiments from database. Falling back to local storage:', err.message || err);
         try {
           const saved = localStorage.getItem('tca_ab_experiments');
@@ -1139,7 +1139,7 @@ export default function App() {
     // 2. Realtime listener for Postgres insertions, updates, and deletions
     const productSubscription = supabase
       .channel('products-realtime-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, (payload: any) => {
         const eventType = payload.eventType;
         const newDbRecord = payload.new;
         const newRecord = newDbRecord ? mapDbProductToCatalog(newDbRecord) : null;
@@ -1160,7 +1160,7 @@ export default function App() {
 
     const orderSubscription = supabase
       .channel('orders-realtime-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload: any) => {
         const eventType = payload.eventType;
         const newRecord = payload.new as any;
         const oldRecord = payload.old as { id: string };
@@ -1208,9 +1208,9 @@ export default function App() {
 
     // Fetch initial customer profiles from database (useful for AdminPage customer grid)
     supabase.from('profiles').select('*')
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setCustomers(data.map(p => ({
+          setCustomers(data.map((p: any) => ({
             id: p.id,
             name: p.name || 'Anonymous User',
             email: p.email || '',
@@ -1232,7 +1232,7 @@ export default function App() {
           })));
         }
       })
-      .catch((err) => console.warn('Could not query profiles:', err));
+      .catch((err: any) => console.warn('Could not query profiles:', err));
 
     // Fetch initial notifications
     let notifQuery = supabase.from('notifications').select('*');
@@ -1243,9 +1243,9 @@ export default function App() {
     }
     
     notifQuery.order('created_at', { ascending: false })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setNotifications(data.map(n => ({
+          setNotifications(data.map((n: any) => ({
             id: n.id,
             title: n.title,
             message: n.message,
@@ -1256,11 +1256,11 @@ export default function App() {
           })));
         }
       })
-      .catch((err) => console.warn('Could not query notifications:', err));
+      .catch((err: any) => console.warn('Could not query notifications:', err));
 
     const notificationSubscription = supabase
       .channel('notifications-realtime-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, (payload: any) => {
         const eventType = payload.eventType;
         const newRecord = payload.new as any;
         const oldRecord = payload.old as { id: string };
@@ -1296,7 +1296,7 @@ export default function App() {
 
     const profileSubscription = supabase
       .channel('profiles-realtime-channel')
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (payload) => {
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles' }, (payload: any) => {
         const updatedProfile = payload.new as any;
         if (activeUserRef.current && updatedProfile && updatedProfile.id === activeUserRef.current.id) {
           setActiveUser(prev => {
@@ -1372,11 +1372,11 @@ export default function App() {
       }
     }
 
-    convQuery.then(({ data, error }) => {
+    convQuery.then(({ data, error }: any) => {
       if (!error && data) {
         // Clear stale guest conversation data if it was deleted or dropped from the database
         const guestConvId = localStorage.getItem('tca_guest_conv_id');
-        if (guestConvId && !data.some(c => c.id === guestConvId)) {
+        if (guestConvId && !data.some((c: any) => c.id === guestConvId)) {
           localStorage.removeItem('tca_guest_conv_id');
           localStorage.removeItem('tca_guest_name');
           localStorage.removeItem('tca_guest_email');
@@ -1384,7 +1384,7 @@ export default function App() {
           setChatMode('bot');
         }
 
-        setConversations(data.map(c => {
+        setConversations(data.map((c: any) => {
           const profile = (c.profiles as any) || {};
           return {
             id: c.id,
@@ -1399,14 +1399,14 @@ export default function App() {
           };
         }));
       }
-    }).catch(err => console.warn('Could not query conversations:', err));
+    }).catch((err: any) => console.warn('Could not query conversations:', err));
 
     // Fetch initial messages for active conversations
     supabase.from('messages').select('*')
       .order('created_at', { ascending: true })
-      .then(({ data, error }) => {
+      .then(({ data, error }: any) => {
         if (!error && data) {
-          setMessages(data.map(m => ({
+          setMessages(data.map((m: any) => ({
             id: m.id,
             conversationId: m.conversation_id,
             senderId: m.sender_id,
@@ -1418,12 +1418,12 @@ export default function App() {
           })));
         }
       })
-      .catch(err => console.warn('Could not query messages:', err));
+      .catch((err: any) => console.warn('Could not query messages:', err));
 
     // Subscribe to Conversations Realtime
     const conversationSubscription = supabase
       .channel('conversations-realtime-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, async (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, async (payload: any) => {
         const eventType = payload.eventType;
         const newRecord = payload.new as any;
         const oldRecord = payload.old as { id: string };
@@ -1476,7 +1476,7 @@ export default function App() {
     // Subscribe to Messages Realtime
     const messageSubscription = supabase
       .channel('messages-realtime-channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload) => {
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, (payload: any) => {
         const eventType = payload.eventType;
         const newRecord = payload.new as any;
         const oldRecord = payload.old as { id: string };
@@ -1887,14 +1887,14 @@ export default function App() {
     };
 
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data: { session } }: any) => {
       if (session?.user) {
         syncProfile(session.user);
       }
     });
 
     // Subscribe to auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event: any, session: any) => {
       if (session?.user) {
         syncProfile(session.user);
       } else {
@@ -3248,7 +3248,7 @@ export default function App() {
       const matched = publicProducts.filter(p => 
         p.name.toLowerCase().includes(searchClean) ||
         p.category.toLowerCase() === searchClean ||
-        (p.specs && p.specs.some(s => s.toLowerCase().includes(searchClean))) ||
+        (p.specs && p.specs.some((s: string) => s.toLowerCase().includes(searchClean))) ||
         (p.description && p.description.toLowerCase().includes(searchClean))
       );
       if (matched.length > 0) {

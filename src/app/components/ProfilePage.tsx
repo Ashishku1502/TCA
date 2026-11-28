@@ -414,12 +414,12 @@ export function ProfilePage({
         id: skuId,
         productId: baseId,
         name: oi.name,
-        price: oi.price,
-        priceString: `$${oi.price}`,
+        price: Number(oi.price || 0),
+        priceString: typeof oi.price === 'number' ? `$${oi.price}` : (oi.priceString || `$${oi.price || 0}`),
         image: imgUrl,
         quantity: oi.quantity || oi.qty || 50,
-        size: oi.size,
-        color: oi.color,
+        size: oi.size || 'M',
+        color: oi.color || 'Standard',
       };
     });
 

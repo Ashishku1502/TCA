@@ -106,7 +106,7 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
           .select('total')
           .eq('customer_email', email);
 
-        const totalSpend = orderList ? orderList.reduce((sum, o) => sum + Number(o.total), 0) : 0;
+        const totalSpend = orderList ? orderList.reduce((sum: number, o: any) => sum + Number(o.total), 0) : 0;
         const ordersCount = orderList ? orderList.length : 0;
 
         const customer: Customer = {

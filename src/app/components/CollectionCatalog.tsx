@@ -404,7 +404,7 @@ export function CollectionCatalog({
                               <Star 
                                 key={idx} 
                                 size={10} 
-                                className={idx < Math.floor(product.rating.average) ? "fill-[#eab308] text-[#eab308]" : "text-white/10"} 
+                                className={idx < Math.floor(product.rating?.average || 0) ? "fill-[#eab308] text-[#eab308]" : "text-white/10"} 
                               />
                             ))}
                           </div>
