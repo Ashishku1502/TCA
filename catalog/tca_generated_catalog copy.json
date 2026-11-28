@@ -1,0 +1,793 @@
+[
+  {
+    "id": "tca-sku-0009",
+    "name": "NOMAD CAMO TEE",
+    "sku": "TCA-SKU-0009",
+    "raw_supplier_sku": "YP-229846195",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/4c573881/1f7caae1.png",
+      "primary_back": "https://photo.yupoo.com/alirapheal/e05d4386/25031c13.jpg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/f8b6ac79/cdbdd9f8.png"
+    },
+    "colors": [
+      {
+        "name": "black",
+        "image_url": "https://photo.yupoo.com/alirapheal/49049fac/a03e8e20.jpg"
+      },
+      {
+        "name": "dark gray",
+        "image_url": "https://photo.yupoo.com/alirapheal/4bb7880d/89dbdf63.png"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 240GSM premium 100% combed cotton",
+      "Tailored with a high-fidelity boxy street silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This nomad camo tee is meticulously crafted from 240GSM heavyweight 100% combed cotton to deliver outstanding structure and ultimate comfort. Designed with a perfect boxy street fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-229846195",
+      "gsm": "240g",
+      "fabric": "100% Cotton",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 61,
+          "bust": 64,
+          "shoulder": 60,
+          "sleeve": 21
+        },
+        "M": {
+          "length": 63,
+          "bust": 66,
+          "shoulder": 62,
+          "sleeve": 21.5
+        },
+        "L": {
+          "length": 65,
+          "bust": 68,
+          "shoulder": 64,
+          "sleeve": 22
+        },
+        "XL": {
+          "length": 67,
+          "bust": 70,
+          "shoulder": 66,
+          "sleeve": 22.5
+        },
+        "2XL": {
+          "length": 69,
+          "bust": 72,
+          "shoulder": 68,
+          "sleeve": 23
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0010",
+    "name": "STATIC CAMO SHIRT",
+    "sku": "TCA-SKU-0010",
+    "raw_supplier_sku": "YP-229846787",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/243d5707/13781ebc.jpg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/70b2c22c/8aaa9336.jpg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/ce7fae19/5f36171f.png"
+    },
+    "colors": [
+      {
+        "name": "army black",
+        "image_url": "https://photo.yupoo.com/alirapheal/c6a4f6f1/0486d325.jpg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 290GSM premium heavy waffle knit",
+      "Tailored with a high-fidelity relaxed loose silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This static camo shirt is meticulously crafted from 290GSM heavyweight heavy waffle knit to deliver outstanding structure and ultimate comfort. Designed with a perfect relaxed loose fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-229846787",
+      "gsm": "290g",
+      "fabric": "100% Cotton Waffle",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 65,
+          "bust": 66,
+          "shoulder": 61,
+          "sleeve": 57
+        },
+        "M": {
+          "length": 67,
+          "bust": 68,
+          "shoulder": 63,
+          "sleeve": 58
+        },
+        "L": {
+          "length": 69,
+          "bust": 70,
+          "shoulder": 65,
+          "sleeve": 59
+        },
+        "XL": {
+          "length": 71,
+          "bust": 72,
+          "shoulder": 67,
+          "sleeve": 60
+        },
+        "2XL": {
+          "length": 73,
+          "bust": 74,
+          "shoulder": 69,
+          "sleeve": 61
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0011",
+    "name": "RELIC CAMO TEE",
+    "sku": "TCA-SKU-0011",
+    "raw_supplier_sku": "YP-229846555",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/bd546dd4/63f11dfd.jpg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/a8112b5c/75472629.jpg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/625d19c9/7fe78bcb.png"
+    },
+    "colors": [
+      {
+        "name": "army green",
+        "image_url": "https://photo.yupoo.com/alirapheal/26e7f25b/a4da7fcb.jpg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 275GSM premium 100% combed cotton",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This relic camo tee is meticulously crafted from 275GSM heavyweight 100% combed cotton to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-229846555",
+      "gsm": "275g",
+      "fabric": "100% Cotton",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 72,
+          "bust": 64,
+          "cuff": 10.5,
+          "sleeve": 84
+        },
+        "M": {
+          "length": 74,
+          "bust": 66,
+          "cuff": 11,
+          "sleeve": 86
+        },
+        "L": {
+          "length": 76,
+          "bust": 68,
+          "cuff": 11.5,
+          "sleeve": 88
+        },
+        "XL": {
+          "length": 78,
+          "bust": 70,
+          "cuff": 12,
+          "sleeve": 90
+        },
+        "2XL": {
+          "length": 80,
+          "bust": 72,
+          "cuff": 12.5,
+          "sleeve": 92
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0012",
+    "name": "DRIFT CAMO SWEATPANT",
+    "sku": "TCA-SKU-0012",
+    "raw_supplier_sku": "YP-232749005",
+    "category": "utility",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/458f197f/3e056a66.jpg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/35a45516/78324cc4.jpg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/2719c047/cb792ab8.png"
+    },
+    "colors": [
+      {
+        "name": "camo army green",
+        "image_url": "https://photo.yupoo.com/alirapheal/ff0ec5ab/06ceda3f.jpg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 420GSM premium premium cotton",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This drift camo sweatpant is meticulously crafted from 420GSM heavyweight premium cotton to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-232749005",
+      "gsm": "420g",
+      "fabric": "100% Cotton",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 103,
+          "waist": 34,
+          "hipline": 61,
+          "legs": 30,
+          "weight_kg": "45-55",
+          "height_cm": "165-170"
+        },
+        "M": {
+          "length": 105,
+          "waist": 36,
+          "hipline": 63,
+          "legs": 30.5,
+          "weight_kg": "55-65",
+          "height_cm": "165-175"
+        },
+        "L": {
+          "length": 107,
+          "waist": 38,
+          "hipline": 65,
+          "legs": 31,
+          "weight_kg": "60-75",
+          "height_cm": "170-180"
+        },
+        "XL": {
+          "length": 109,
+          "waist": 40,
+          "hipline": 67,
+          "legs": 31.5,
+          "weight_kg": "70-85",
+          "height_cm": "175-185"
+        },
+        "2XL": {
+          "length": 111,
+          "waist": 42,
+          "hipline": 69,
+          "legs": 32,
+          "weight_kg": "80-90",
+          "height_cm": "180-190"
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0013",
+    "name": "CORE PREMIUM TEE",
+    "sku": "TCA-SKU-0013",
+    "raw_supplier_sku": "YP-226239281",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/6894d91b/0efc9a66.jpeg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/71f482d3/2cebe7d7.jpeg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/9237d1ef/60eb98d2.png"
+    },
+    "colors": [
+      {
+        "name": "green",
+        "image_url": "https://photo.yupoo.com/alirapheal/6894d91b/0efc9a66.jpeg"
+      },
+      {
+        "name": "apricot",
+        "image_url": "https://photo.yupoo.com/alirapheal/5a39c0af/6ff1f6de.jpeg"
+      },
+      {
+        "name": "gray",
+        "image_url": "https://photo.yupoo.com/alirapheal/23603e0a/dace8725.jpeg"
+      },
+      {
+        "name": "black",
+        "image_url": "https://photo.yupoo.com/alirapheal/d6b8fd6d/f025926a.jpeg"
+      },
+      {
+        "name": "sand",
+        "image_url": "https://photo.yupoo.com/alirapheal/b158312f/07171a64.jpeg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 275GSM premium premium cotton",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This core premium tee is meticulously crafted from 275GSM heavyweight premium cotton to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-226239281",
+      "gsm": "275g",
+      "fabric": "100% Cotton",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 70,
+          "bust": 57,
+          "shoulder": 56.8,
+          "sleeve": 20
+        },
+        "M": {
+          "length": 72,
+          "bust": 59.5,
+          "shoulder": 57.8,
+          "sleeve": 21
+        },
+        "L": {
+          "length": 74,
+          "bust": 62,
+          "shoulder": 58.8,
+          "sleeve": 22
+        },
+        "XL": {
+          "length": 76,
+          "bust": 64.5,
+          "shoulder": 60.3,
+          "sleeve": 23
+        },
+        "2XL": {
+          "length": 78,
+          "bust": 67,
+          "shoulder": 61.3,
+          "sleeve": 24
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0014",
+    "name": "APEX CONTRAST TEE",
+    "sku": "TCA-SKU-0014",
+    "raw_supplier_sku": "YP-226238358",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/bf0027a9/90b18f17.png",
+      "primary_back": "https://photo.yupoo.com/alirapheal/df708989/6f085104.png",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/71997dc1/de307d50.png"
+    },
+    "colors": [
+      {
+        "name": "coffee",
+        "image_url": "https://photo.yupoo.com/alirapheal/f0a58d21/2b6ad2b1.png"
+      },
+      {
+        "name": "blue",
+        "image_url": "https://photo.yupoo.com/alirapheal/35839161/0c7a4c95.png"
+      },
+      {
+        "name": "green",
+        "image_url": "https://photo.yupoo.com/alirapheal/82f5e92f/d9b366fe.png"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 200GSM premium premium cotton",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This apex contrast tee is meticulously crafted from 200GSM heavyweight premium cotton to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-226238358",
+      "gsm": "200g",
+      "fabric": "100% Cotton",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 70,
+          "bust": 58,
+          "shoulder": 53,
+          "sleeve": 21,
+          "weight_kg": "45-55",
+          "height_cm": "160-170"
+        },
+        "M": {
+          "length": 72,
+          "bust": 60,
+          "shoulder": 55,
+          "sleeve": 22,
+          "weight_kg": "55-65",
+          "height_cm": "165-175"
+        },
+        "L": {
+          "length": 74,
+          "bust": 62,
+          "shoulder": 57,
+          "sleeve": 23,
+          "weight_kg": "60-75",
+          "height_cm": "170-180"
+        },
+        "XL": {
+          "length": 76,
+          "bust": 64,
+          "shoulder": 59,
+          "sleeve": 24,
+          "weight_kg": "70-85",
+          "height_cm": "175-185"
+        },
+        "2XL": {
+          "length": 78,
+          "bust": 66,
+          "shoulder": 61,
+          "sleeve": 25,
+          "weight_kg": "75-90",
+          "height_cm": "180-190"
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0015",
+    "name": "STATIC VINTAGE SHIRT",
+    "sku": "TCA-SKU-0015",
+    "raw_supplier_sku": "YP-222346702",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/dc758492a4/1101cd97.jpg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/9118bb30b4/fa7df40a.jpg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/8baafe2e/71b6df35.png"
+    },
+    "colors": [
+      {
+        "name": "blue",
+        "image_url": "https://photo.yupoo.com/alirapheal/50a3e63e79/a716083d.jpg"
+      },
+      {
+        "name": "pink",
+        "image_url": "https://photo.yupoo.com/alirapheal/4340b418d6/9c853efc.jpg"
+      },
+      {
+        "name": "black",
+        "image_url": "https://photo.yupoo.com/alirapheal/9118bb30b4/fa7df40a.jpg"
+      },
+      {
+        "name": "gray",
+        "image_url": "https://photo.yupoo.com/alirapheal/02c103bb72/9541565f.jpg"
+      },
+      {
+        "name": "light gray",
+        "image_url": "https://photo.yupoo.com/alirapheal/8ff1dd1248/0dfd212e.jpg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 275GSM premium 100% combed cotton",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This static vintage shirt is meticulously crafted from 275GSM heavyweight 100% combed cotton to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-222346702",
+      "gsm": "275g",
+      "fabric": "100% Cotton",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 68,
+          "bust": 57,
+          "shoulder": 50,
+          "sleeve": 22
+        },
+        "M": {
+          "length": 70,
+          "bust": 59,
+          "shoulder": 52,
+          "sleeve": 23
+        },
+        "L": {
+          "length": 72,
+          "bust": 61,
+          "shoulder": 54,
+          "sleeve": 24
+        },
+        "XL": {
+          "length": 74,
+          "bust": 63,
+          "shoulder": 56,
+          "sleeve": 25
+        },
+        "2XL": {
+          "length": 76,
+          "bust": 65,
+          "shoulder": 58,
+          "sleeve": 26
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0016",
+    "name": "TRACE VINTAGE TEE",
+    "sku": "TCA-SKU-0016",
+    "raw_supplier_sku": "YP-226239967",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/f6ff2eba08/4ce74caa.jpeg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/21382c1d3d/21f08aba.jpeg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/1b4b1b16/1338e39f.png"
+    },
+    "colors": [
+      {
+        "name": "green",
+        "image_url": "https://photo.yupoo.com/alirapheal/8087d17a36/b8a3bf3c.jpg"
+      },
+      {
+        "name": "black",
+        "image_url": "https://photo.yupoo.com/alirapheal/3ff9b651db/758cb48a.jpeg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 325GSM premium heavy waffle knit",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This trace vintage tee is meticulously crafted from 325GSM heavyweight heavy waffle knit to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-226239967",
+      "gsm": "325g",
+      "fabric": "100% Cotton Waffle",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 66,
+          "bust": 58,
+          "shoulder": 51.5,
+          "sleeve": 19
+        },
+        "M": {
+          "length": 68,
+          "bust": 60,
+          "shoulder": 53,
+          "sleeve": 20
+        },
+        "L": {
+          "length": 70,
+          "bust": 62,
+          "shoulder": 54.5,
+          "sleeve": 21
+        },
+        "XL": {
+          "length": 72,
+          "bust": 64,
+          "shoulder": 56,
+          "sleeve": 22
+        },
+        "2XL": {
+          "length": 74,
+          "bust": 66,
+          "shoulder": 57.5,
+          "sleeve": 23
+        }
+      }
+    }
+  },
+  {
+    "id": "tca-sku-0017",
+    "name": "STUDIO VINTAGE TEE",
+    "sku": "TCA-SKU-0017",
+    "raw_supplier_sku": "YP-221219954",
+    "category": "tops",
+    "images": {
+      "primary_front": "https://photo.yupoo.com/alirapheal/d7136d31cb/8f128a43.jpg",
+      "primary_back": "https://photo.yupoo.com/alirapheal/44cb2a8899/8e42555f.jpg",
+      "size_chart_original": "https://photo.yupoo.com/alirapheal/c956a9ec/84e53c2c.png"
+    },
+    "colors": [
+      {
+        "name": "cofffee",
+        "image_url": "https://photo.yupoo.com/alirapheal/2b73b7231c/716f51d9.jpg"
+      },
+      {
+        "name": "green",
+        "image_url": "https://photo.yupoo.com/alirapheal/4d46cb0081/217c48ee.jpg"
+      },
+      {
+        "name": "black",
+        "image_url": "https://photo.yupoo.com/alirapheal/b3db47a65f/093e1539.jpg"
+      },
+      {
+        "name": "red",
+        "image_url": "https://photo.yupoo.com/alirapheal/60bb2b738e/d051d766.jpg"
+      }
+    ],
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "XL",
+      "2XL"
+    ],
+    "specs": [
+      "Engineered from 325GSM premium heavy waffle knit",
+      "Tailored with a high-fidelity oversized silhouette",
+      "Features seamless drop-shoulder construction for an optimized streetwear drape",
+      "Equipped with custom high-density ribbed trims and reinforced seams",
+      "Undergoes a signature pre-shrunk washing process for a vintage, lived-in feel"
+    ],
+    "description": "This studio vintage tee is meticulously crafted from 325GSM heavyweight heavy waffle knit to deliver outstanding structure and ultimate comfort. Designed with a perfect oversized fit, it creates a clean, relaxed drape that serves as a cornerstone for modern streetwear styling.",
+    "advantages": [
+      "Heavyweight construction ensures exceptional durability and maintains its distinct silhouette over long-term wear.",
+      "Premium fabric blend provides an ultra-soft tactile feel against the skin with maximum breathability.",
+      "Reinforced double-needle stitched seams provide active tear-resistance under daily stress.",
+      "Ribbed elements are specially woven to prevent stretching, sagging, or losing shape after washes.",
+      "Special pre-shrunk wash treatment ensures a perfect fit that stays true size-wise forever.",
+      "Meticulous dye techniques ensure high colorfastness, resisting fading even after extensive washes."
+    ],
+    "size_details": {
+      "model_number": "YP-221219954",
+      "gsm": "325g",
+      "fabric": "100% Cotton Waffle",
+      "unit": "cm",
+      "chart": {
+        "S": {
+          "length": 68,
+          "bust": 57,
+          "shoulder": 52,
+          "sleeve": 21
+        },
+        "M": {
+          "length": 70,
+          "bust": 59,
+          "shoulder": 54,
+          "sleeve": 21
+        },
+        "L": {
+          "length": 72,
+          "bust": 61,
+          "shoulder": 56,
+          "sleeve": 23
+        },
+        "XL": {
+          "length": 74,
+          "bust": 63,
+          "shoulder": 58,
+          "sleeve": 24
+        },
+        "2XL": {
+          "length": 76,
+          "bust": 65,
+          "shoulder": 60,
+          "sleeve": 25
+        }
+      }
+    }
+  }
+]

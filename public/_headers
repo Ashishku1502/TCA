@@ -1,0 +1,15 @@
+/*
+  Production Security Headers
+  Deploy this file alongside your dist/ output.
+  Supported by Vercel, Netlify, and Cloudflare Pages.
+*/
+
+/*
+  /* All pages */
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  X-XSS-Protection: 1; mode=block
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://connect.facebook.net https://www.clarity.ms https://snap.licdn.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: https: http:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://www.facebook.com https://graph.facebook.com https://www.clarity.ms; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
