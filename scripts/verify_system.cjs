@@ -43,7 +43,7 @@ const routes = [
 
 function checkRoute(routePath) {
   return new Promise((resolve) => {
-    http.get('http://localhost:5173' + routePath, (res) => {
+    http.get('http://127.0.0.1:5173' + routePath, { headers: { 'Connection': 'close' } }, (res) => {
       let data = '';
       res.on('data', chunk => data += chunk);
       res.on('end', () => {
