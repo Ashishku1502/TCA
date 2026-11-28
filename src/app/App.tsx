@@ -2022,8 +2022,19 @@ export default function App() {
     };
 
     const isOwnerPortalRoute = (h: string, p: string) => {
-      return h.startsWith('#admin') || h.startsWith('#owner') || h.startsWith('#owner-portal') || 
-             p === '/admin' || p === '/owner' || p === '/owner-portal';
+      const cleanH = (h || '').toLowerCase().replace(/^[#/]+/, '').trim();
+      const cleanP = (p || '').toLowerCase().replace(/\/+$/, '').trim();
+      const search = (window.location.search || '').toLowerCase();
+
+      return (
+        cleanH === 'owner-portal' || cleanH.startsWith('owner-portal') ||
+        cleanH === 'owner' || cleanH.startsWith('owner') ||
+        cleanH === 'admin' || cleanH.startsWith('admin') ||
+        cleanP === '/owner-portal' || cleanP.endsWith('/owner-portal') ||
+        cleanP === '/owner' || cleanP.endsWith('/owner') ||
+        cleanP === '/admin' || cleanP.endsWith('/admin') ||
+        search.includes('owner-portal') || search.includes('page=admin')
+      );
     };
 
     const parseAdminUrlParams = () => {
@@ -2077,6 +2088,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', handleHashChange);
 
     const initialHash = window.location.hash;
     const initialPath = window.location.pathname;
@@ -2100,6 +2112,7 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('popstate', handleHashChange);
     };
   }, []);
 
@@ -3658,7 +3671,13 @@ export default function App() {
             activeUser={activeUser}
             onBackToHome={() => {
               setCurrentPage('home');
-              window.location.hash = '';
+              if (window.location.hash) {
+                window.location.hash = '';
+              }
+              const p = window.location.pathname.toLowerCase();
+              if (p.includes('owner') || p.includes('admin')) {
+                window.history.pushState(null, '', '/');
+              }
               setAdminActiveTab(undefined);
               setAdminSelectedConversationId(null);
             }}
@@ -4066,7 +4085,7 @@ export default function App() {
             onAdminToggle={() => {
               setCurrentPage((prev) => {
                 const next = prev === 'admin' ? 'home' : 'admin';
-                window.location.hash = next === 'admin' ? 'admin' : '';
+                window.location.hash = next === 'admin' ? 'owner-portal' : '';
                 return next;
               });
             }}

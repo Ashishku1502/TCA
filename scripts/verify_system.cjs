@@ -38,7 +38,8 @@ const routes = [
   '/faqs',
   '/contact',
   '/shipping',
-  '/buying-guide'
+  '/buying-guide',
+  '/owner-portal'
 ];
 
 const PORT = process.env.PORT || 5174;

@@ -715,6 +715,21 @@ export function ProfilePage({
                       {tierConfig.label}
                     </span>
 
+                    {activeUser?.tier === 'admin' && (
+                      <a
+                        href="#owner-portal"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          window.location.hash = 'owner-portal';
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-red-950/40 border border-red-500/40 hover:border-red-400 text-red-400 hover:text-white text-[10px] uppercase font-mono font-bold tracking-wider transition-all cursor-pointer"
+                        title="Enter Owner Portal Console"
+                      >
+                        <Shield className="w-3 h-3 text-red-400" />
+                        <span>🔒 OWNER PORTAL</span>
+                      </a>
+                    )}
+
                     <span className="flex items-center gap-1.5">
                       <Mail className="w-3 h-3" />
                       {userEmail}
@@ -751,10 +766,27 @@ export function ProfilePage({
 
                     <button
                       onClick={startEditing}
-                      className="text-[10px] text-white/40 hover:text-white uppercase font-bold tracking-widest transition-colors"
+                      className="text-[10px] text-white/40 hover:text-white uppercase font-bold tracking-widest transition-colors cursor-pointer"
                     >
                       [ EDIT PROFILE ]
                     </button>
+
+                    {activeUser?.tier === 'admin' && (
+                      <>
+                        <span className="text-white/10 hidden sm:inline">|</span>
+                        <a
+                          href="#owner-portal"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            window.location.hash = 'owner-portal';
+                          }}
+                          className="text-[10px] text-red-400 hover:text-red-300 uppercase font-bold tracking-widest transition-colors flex items-center gap-1 cursor-pointer"
+                        >
+                          <Lock className="w-3 h-3" />
+                          [ OWNER PORTAL ]
+                        </a>
+                      </>
+                    )}
                   </div>
                 </>
               )}
