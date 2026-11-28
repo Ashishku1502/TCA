@@ -1754,7 +1754,12 @@ export default function App() {
         console.warn('Failed to query profiles table:', profileErr);
       }
 
-      const isTester = user.email && (user.email.toLowerCase() === 'teamaccelry@gmail.com' || user.email.toLowerCase() === 'padala.rohit12@gmail.com');
+      const isTester = user.email && (
+        user.email.toLowerCase() === 'teamaccelry@gmail.com' || 
+        user.email.toLowerCase() === 'padala.rohit12@gmail.com' ||
+        user.email.toLowerCase() === 'admin@tcablanks.com' ||
+        user.email.toLowerCase() === 'admin@tcagarmentservices.com'
+      );
       if (isTester) {
         if (!profile) {
           try {
@@ -1812,7 +1817,13 @@ export default function App() {
 
           if (otherAdmins) {
             for (const other of otherAdmins) {
-              if (other.email && other.email.toLowerCase() !== 'teamaccelry@gmail.com' && other.email.toLowerCase() !== 'padala.rohit12@gmail.com') {
+              const otherEmail = (other.email || '').toLowerCase();
+              if (
+                otherEmail !== 'teamaccelry@gmail.com' && 
+                otherEmail !== 'padala.rohit12@gmail.com' &&
+                otherEmail !== 'admin@tcablanks.com' &&
+                otherEmail !== 'admin@tcagarmentservices.com'
+              ) {
                 await supabase
                   .from('profiles')
                   .update({ tier: 'regular' })
@@ -1861,7 +1872,12 @@ export default function App() {
             email: profile.email || user.email || '',
             totalSpend,
             ordersCount,
-            tier: (profile.email && (profile.email.toLowerCase() === 'teamaccelry@gmail.com' || profile.email.toLowerCase() === 'padala.rohit12@gmail.com')) ? (profile.tier || 'admin') : 'regular',
+            tier: (profile.email && (
+              profile.email.toLowerCase() === 'teamaccelry@gmail.com' || 
+              profile.email.toLowerCase() === 'padala.rohit12@gmail.com' ||
+              profile.email.toLowerCase() === 'admin@tcablanks.com' ||
+              profile.email.toLowerCase() === 'admin@tcagarmentservices.com'
+            )) ? (profile.tier || 'admin') : 'regular',
             lastActiveAt: new Date().toLocaleDateString(),
             joinedAt: profile.created_at ? new Date(profile.created_at).toLocaleDateString() : new Date().toLocaleDateString(),
             location: profile.location || 'Berlin, Germany',

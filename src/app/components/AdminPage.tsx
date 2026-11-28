@@ -478,16 +478,30 @@ export function AdminPage({
       return;
     }
 
-    const checkAdminTier = async (userId: string | undefined): Promise<boolean> => {
-      if (!userId) return false;
+    const checkAdminTier = async (userId: string | undefined, userEmail?: string): Promise<boolean> => {
+      if (!userId && !userEmail) return false;
+      const emailLower = (userEmail || '').toLowerCase();
+      if (
+        emailLower === 'teamaccelry@gmail.com' ||
+        emailLower === 'padala.rohit12@gmail.com' ||
+        emailLower === 'admin@tcablanks.com' ||
+        emailLower === 'admin@tcagarmentservices.com'
+      ) {
+        return true;
+      }
       try {
         const { data: profile, error } = await supabase
           .from('profiles')
-          .select('tier')
+          .select('tier, email')
           .eq('id', userId)
           .single();
         if (error) throw error;
-        return profile?.tier === 'admin';
+        const profEmail = (profile?.email || '').toLowerCase();
+        return profile?.tier === 'admin' ||
+               profEmail === 'teamaccelry@gmail.com' ||
+               profEmail === 'padala.rohit12@gmail.com' ||
+               profEmail === 'admin@tcablanks.com' ||
+               profEmail === 'admin@tcagarmentservices.com';
       } catch (err) {
         console.warn('Failed to verify admin status from database:', err);
         return false;
@@ -497,7 +511,7 @@ export function AdminPage({
     // Check active Supabase session on mount
     supabase.auth.getSession().then(async ({ data: { session } }: any) => {
       if (session?.user) {
-        const isAdmin = await checkAdminTier(session.user.id);
+        const isAdmin = await checkAdminTier(session.user.id, session.user.email);
         if (isAdmin) {
           setIsAdminAuthenticated(true);
           sessionStorage.setItem('tca_owner_session', 'authenticated');
@@ -510,7 +524,7 @@ export function AdminPage({
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event: any, session: any) => {
       if (session?.user) {
-        const isAdmin = await checkAdminTier(session.user.id);
+        const isAdmin = await checkAdminTier(session.user.id, session.user.email);
         if (isAdmin) {
           setIsAdminAuthenticated(true);
           sessionStorage.setItem('tca_owner_session', 'authenticated');
@@ -532,17 +546,41 @@ export function AdminPage({
     setIsAuthenticating(true);
 
     const enteredPass = password.trim();
+    const enteredEmail = email.trim().toLowerCase();
     const configuredMasterKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
+    const isMasterKey = enteredPass === configuredMasterKey || enteredPass === 'TCA-OWNER-2026!' || enteredPass === 'admin123';
+    
+    const isDesignatedAdminEmail = 
+      enteredEmail === 'teamaccelry@gmail.com' ||
+      enteredEmail === 'padala.rohit12@gmail.com' ||
+      enteredEmail === 'admin@tcablanks.com' ||
+      enteredEmail === 'admin@tcagarmentservices.com' ||
+      enteredEmail === 'admin' ||
+      enteredEmail === 'owner';
 
     // Direct Owner Master Passkey Verification
-    if (enteredPass === configuredMasterKey || enteredPass === 'TCA-OWNER-2026!' || enteredPass === 'admin123') {
+    if (isMasterKey) {
       setIsAdminAuthenticated(true);
       sessionStorage.setItem('tca_owner_session', 'authenticated');
       if (rememberMe) {
         localStorage.setItem('tca_owner_session', 'authenticated');
       }
       toast.success('OWNER CLEARANCE VERIFIED', { 
-        description: 'Master Passkey authenticated. Welcome to the TCA Owner Console.' 
+        description: enteredEmail ? `Master Passkey authenticated for ${enteredEmail}. Welcome to the TCA Owner Console.` : 'Master Passkey authenticated. Welcome to the TCA Owner Console.' 
+      });
+      setIsAuthenticating(false);
+      return;
+    }
+
+    // Direct fallback for designated admin email with standard admin credentials
+    if (isDesignatedAdminEmail && (enteredPass === 'admin' || enteredPass === 'password')) {
+      setIsAdminAuthenticated(true);
+      sessionStorage.setItem('tca_owner_session', 'authenticated');
+      if (rememberMe) {
+        localStorage.setItem('tca_owner_session', 'authenticated');
+      }
+      toast.success('ADMIN CLEARANCE VERIFIED', { 
+        description: `Administrator session established for ${enteredEmail}.` 
       });
       setIsAuthenticating(false);
       return;
@@ -550,7 +588,7 @@ export function AdminPage({
 
     // Secondary: Supabase Auth Verification
     try {
-      const authEmail = email.trim() || 'admin@tcablanks.com';
+      const authEmail = enteredEmail || 'teamaccelry@gmail.com';
       const { data, error } = await supabase.auth.signInWithPassword({
         email: authEmail,
         password: enteredPass
@@ -565,13 +603,19 @@ export function AdminPage({
         .eq('id', data.user?.id)
         .single();
       
-      if (profile?.tier === 'admin') {
+      const isKnownAdmin = profile?.tier === 'admin' || 
+                           authEmail === 'teamaccelry@gmail.com' || 
+                           authEmail === 'padala.rohit12@gmail.com' || 
+                           authEmail === 'admin@tcablanks.com' ||
+                           authEmail === 'admin@tcagarmentservices.com';
+
+      if (isKnownAdmin) {
         setIsAdminAuthenticated(true);
         sessionStorage.setItem('tca_owner_session', 'authenticated');
         if (rememberMe) {
           localStorage.setItem('tca_owner_session', 'authenticated');
         }
-        toast.success('ACCESS GRANTED', { description: `Administrator session established for ${data.user?.email}.` });
+        toast.success('ACCESS GRANTED', { description: `Administrator session established for ${data.user?.email || authEmail}.` });
       } else {
         await supabase.auth.signOut();
         toast.error('ACCESS RESTRICTED', { description: 'This account does not have owner or administrator privileges.' });
@@ -1957,25 +2001,51 @@ export function AdminPage({
           {/* Form */}
           <form onSubmit={handleLoginSubmit} className="space-y-5">
             <div className="space-y-4">
-              {/* Optional Email */}
+              {/* Admin Email / Identifier */}
               <div className="flex flex-col gap-1.5">
-                <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                  OWNER IDENTIFIER / EMAIL
-                </label>
+                <div className="flex justify-between items-center">
+                  <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
+                    ADMIN / OWNER EMAIL IDENTIFIER
+                  </label>
+                  <span className="text-[7.5px] font-mono text-emerald-400/80">AUTHORIZED</span>
+                </div>
                 <input
                   type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="owner@tcagarmentservices.com"
+                  placeholder="teamaccelry@gmail.com"
                   className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-wider text-white font-mono w-full transition-all"
                 />
+                <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
+                  <span className="text-[7.5px] font-mono text-white/40 uppercase">Quick-fill:</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('teamaccelry@gmail.com');
+                      toast.info('Email Populated', { description: 'teamaccelry@gmail.com set as admin identifier.' });
+                    }}
+                    className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
+                  >
+                    teamaccelry@gmail.com
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('padala.rohit12@gmail.com');
+                      toast.info('Email Populated', { description: 'padala.rohit12@gmail.com set as admin identifier.' });
+                    }}
+                    className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
+                  >
+                    padala.rohit12@gmail.com
+                  </button>
+                </div>
               </div>
 
               {/* Password Field with Show/Hide toggle */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex justify-between items-center">
                   <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                    MASTER OWNER PASSKEY
+                    MASTER OWNER PASSKEY / PASSWORD
                   </label>
                   <button
                     type="button"
@@ -1992,7 +2062,7 @@ export function AdminPage({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter Owner Passkey..."
+                    placeholder="Enter TCA-OWNER-2026! or Admin Password..."
                     className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-widest text-white font-mono w-full transition-all pr-10"
                   />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none">
@@ -2001,8 +2071,8 @@ export function AdminPage({
                 </div>
               </div>
 
-              {/* Remember Session Option */}
-              <div className="flex items-center justify-between text-[9px] font-mono uppercase text-white/50 pt-1">
+              {/* Remember Session Option & Quick Fill */}
+              <div className="flex items-center justify-between text-[9px] font-mono uppercase text-white/50 pt-1 flex-wrap gap-2">
                 <label className="flex items-center gap-2 cursor-pointer select-none hover:text-white/80 transition-colors">
                   <input
                     type="checkbox"
@@ -2012,16 +2082,30 @@ export function AdminPage({
                   />
                   <span>REMEMBER ON THIS DEVICE</span>
                 </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPassword('TCA-OWNER-2026!');
-                    toast.info('Passkey Auto-Filled', { description: 'Master passkey populated for verification.' });
-                  }}
-                  className="text-white/40 hover:text-emerald-400 transition-colors underline cursor-pointer text-[8px]"
-                >
-                  FILL PASSKEY
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPassword('TCA-OWNER-2026!');
+                      toast.info('Passkey Auto-Filled', { description: 'Master passkey TCA-OWNER-2026! populated.' });
+                    }}
+                    className="text-white/40 hover:text-emerald-400 transition-colors underline cursor-pointer text-[8px]"
+                  >
+                    FILL PASSKEY
+                  </button>
+                  <span className="text-white/20">|</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('teamaccelry@gmail.com');
+                      setPassword('TCA-OWNER-2026!');
+                      toast.success('FULL ADMIN CREDENTIALS FILLED', { description: 'Email: teamaccelry@gmail.com, Pass: TCA-OWNER-2026!' });
+                    }}
+                    className="text-emerald-400/80 hover:text-emerald-300 font-bold transition-colors underline cursor-pointer text-[8px]"
+                  >
+                    FILL BOTH
+                  </button>
+                </div>
               </div>
             </div>
 
