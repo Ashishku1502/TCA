@@ -414,6 +414,7 @@ export function AdminPage({
   }, []);
 
   /* ─────────────────────── OWNER & ADMIN AUTHENTICATION STATES ─────────────────────── */
+  const [loginMethod, setLoginMethod] = useState<'passkey' | 'email'>('passkey');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -2011,62 +2012,84 @@ export function AdminPage({
             </p>
           </div>
 
+          {/* 2-Way Login Method Switcher */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-black/60 border border-white/10 font-mono text-[9px] uppercase tracking-wider">
+            <button
+              type="button"
+              onClick={() => { setLoginMethod('passkey'); setShowPassword(false); }}
+              className={`py-2 px-2.5 flex items-center justify-center gap-1.5 font-bold transition-all cursor-pointer ${loginMethod === 'passkey' ? `${curTheme.badgeBg} ${curTheme.badgeText} border border-white/20 shadow` : 'text-white/40 hover:text-white'}`}
+            >
+              <Key className="w-3 h-3" />
+              <span>WAY 1: PASSKEY</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setLoginMethod('email'); setShowPassword(false); }}
+              className={`py-2 px-2.5 flex items-center justify-center gap-1.5 font-bold transition-all cursor-pointer ${loginMethod === 'email' ? `${curTheme.badgeBg} ${curTheme.badgeText} border border-white/20 shadow` : 'text-white/40 hover:text-white'}`}
+            >
+              <Mail className="w-3 h-3" />
+              <span>WAY 2: EMAIL + PASS</span>
+            </button>
+          </div>
+
           {/* Form */}
           <form onSubmit={handleLoginSubmit} className="space-y-5">
             <div className="space-y-4">
-              {/* Admin Email / Identifier */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex justify-between items-center">
-                  <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                    ADMIN / OWNER EMAIL IDENTIFIER
-                  </label>
-                  <span className="text-[7.5px] font-mono text-emerald-400/80">AUTHORIZED</span>
+              {/* WAY 2: Admin Email Input (Shown when Email method selected) */}
+              {loginMethod === 'email' && (
+                <div className="flex flex-col gap-1.5 animate-fadeIn">
+                  <div className="flex justify-between items-center">
+                    <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
+                      ADMIN / OWNER EMAIL IDENTIFIER
+                    </label>
+                    <span className="text-[7.5px] font-mono text-emerald-400/80">AUTHORIZED</span>
+                  </div>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="teamaccelry@gmail.com"
+                    className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-wider text-white font-mono w-full transition-all"
+                  />
+                  <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
+                    <span className="text-[7.5px] font-mono text-white/40 uppercase">Quick-fill:</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail('teamaccelry@gmail.com');
+                        toast.info('Email Populated', { description: 'teamaccelry@gmail.com set as admin identifier.' });
+                      }}
+                      className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
+                    >
+                      teamaccelry@gmail.com
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail('padala.rohit12@gmail.com');
+                        toast.info('Email Populated', { description: 'padala.rohit12@gmail.com set as admin identifier.' });
+                      }}
+                      className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
+                    >
+                      padala.rohit12@gmail.com
+                    </button>
+                  </div>
                 </div>
-                <input
-                  type="text"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="teamaccelry@gmail.com"
-                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-wider text-white font-mono w-full transition-all"
-                />
-                <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                  <span className="text-[7.5px] font-mono text-white/40 uppercase">Quick-fill:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('teamaccelry@gmail.com');
-                      toast.info('Email Populated', { description: 'teamaccelry@gmail.com set as admin identifier.' });
-                    }}
-                    className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
-                  >
-                    teamaccelry@gmail.com
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('padala.rohit12@gmail.com');
-                      toast.info('Email Populated', { description: 'padala.rohit12@gmail.com set as admin identifier.' });
-                    }}
-                    className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
-                  >
-                    padala.rohit12@gmail.com
-                  </button>
-                </div>
-              </div>
+              )}
 
-              {/* Password Field with Show/Hide toggle */}
+              {/* Password / Passkey Field with Show/Hide toggle */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex justify-between items-center">
                   <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                    MASTER OWNER PASSKEY / PASSWORD
+                    {loginMethod === 'passkey' ? 'MASTER OWNER PASSKEY (WAY 1)' : 'ADMIN PASSWORD / PASSKEY (WAY 2)'}
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="text-[8.5px] text-white/40 hover:text-white uppercase font-mono tracking-wider flex items-center gap-1 transition-colors"
+                    className="text-[8.5px] text-white/60 hover:text-white uppercase font-mono tracking-wider flex items-center gap-1 transition-colors px-1.5 py-0.5 bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer"
                   >
-                    {showPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                    <span>{showPassword ? 'HIDE' : 'SHOW'}</span>
+                    {showPassword ? <EyeOff className="w-3 h-3 text-emerald-400" /> : <Eye className="w-3 h-3 text-white/50" />}
+                    <span className={showPassword ? 'text-emerald-400 font-bold' : ''}>{showPassword ? 'HIDE' : 'SHOW'}</span>
                   </button>
                 </div>
                 <div className="relative">
@@ -2075,7 +2098,7 @@ export function AdminPage({
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter TCA-OWNER-2026! or Admin Password..."
+                    placeholder={loginMethod === 'passkey' ? 'Enter TCA-OWNER-2026! or admin123...' : 'Enter Admin Password or TCA-OWNER-2026!...'}
                     className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-widest text-white font-mono w-full transition-all pr-10"
                   />
                   <div className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none">
@@ -2106,18 +2129,22 @@ export function AdminPage({
                   >
                     FILL PASSKEY
                   </button>
-                  <span className="text-white/20">|</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('teamaccelry@gmail.com');
-                      setPassword('TCA-OWNER-2026!');
-                      toast.success('FULL ADMIN CREDENTIALS FILLED', { description: 'Email: teamaccelry@gmail.com, Pass: TCA-OWNER-2026!' });
-                    }}
-                    className="text-emerald-400/80 hover:text-emerald-300 font-bold transition-colors underline cursor-pointer text-[8px]"
-                  >
-                    FILL BOTH
-                  </button>
+                  {loginMethod === 'email' && (
+                    <>
+                      <span className="text-white/20">|</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmail('teamaccelry@gmail.com');
+                          setPassword('TCA-OWNER-2026!');
+                          toast.success('FULL ADMIN CREDENTIALS FILLED', { description: 'Email: teamaccelry@gmail.com, Pass: TCA-OWNER-2026!' });
+                        }}
+                        className="text-emerald-400/80 hover:text-emerald-300 font-bold transition-colors underline cursor-pointer text-[8px]"
+                      >
+                        FILL BOTH
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -2136,42 +2163,63 @@ export function AdminPage({
               ) : (
                 <>
                   <Lock className="w-3.5 h-3.5" />
-                  [ UNLOCK OWNER CONSOLE ]
+                  {loginMethod === 'passkey' ? '[ UNLOCK WITH PASSKEY (WAY 1) ]' : '[ UNLOCK WITH EMAIL & PASSWORD (WAY 2) ]'}
                 </>
               )}
             </button>
           </form>
 
-          {/* Secure Route Info Card */}
+          {/* Secure Route & Verified Credentials Showcase Card */}
           <div className="pt-4 border-t border-white/10 space-y-3 font-mono text-[9px]">
-            <div className="bg-white/[0.02] border border-white/10 p-3 space-y-2">
+            <div className="bg-white/[0.02] border border-white/10 p-3 space-y-2.5">
               <div className="flex justify-between items-center text-white/40">
-                <span className="uppercase text-[8px] font-bold tracking-widest text-emerald-400">// PRIVATE OWNER ROUTE</span>
-                <span className="text-[7.5px] text-white/30">BOOKMARK LINK</span>
+                <span className="uppercase text-[8px] font-bold tracking-widest text-emerald-400">// VERIFIED LOGIN WAYS (SHOW)</span>
+                <span className="text-[7.5px] text-white/30">SECURITY SPECS</span>
               </div>
-              <div className="flex items-center justify-between bg-black/60 border border-white/10 px-2.5 py-1.5 text-[9.5px] text-white/80 font-mono">
-                <span className="truncate">/#owner-portal</span>
+
+              {/* Way 1 Info */}
+              <div className="bg-black/40 border border-white/10 p-2 space-y-1">
+                <div className="flex items-center justify-between text-[8px] text-white/60">
+                  <span className="font-bold text-white/90">WAY 1: MASTER PASSKEY</span>
+                  <span className="text-emerald-400 font-mono">1 FIELD</span>
+                </div>
+                <div className="text-[7.5px] text-white/40 uppercase">
+                  Passkey: <span className="text-white font-mono font-bold select-all">TCA-OWNER-2026!</span> or <span className="text-white/80 font-mono select-all">admin123</span>
+                </div>
+              </div>
+
+              {/* Way 2 Info */}
+              <div className="bg-black/40 border border-white/10 p-2 space-y-1">
+                <div className="flex items-center justify-between text-[8px] text-white/60">
+                  <span className="font-bold text-white/90">WAY 2: EMAIL + PASSWORD</span>
+                  <span className="text-cyan-400 font-mono">2 FIELDS</span>
+                </div>
+                <div className="text-[7.5px] text-white/40 uppercase">
+                  Email: <span className="text-white font-mono font-bold select-all">teamaccelry@gmail.com</span> | Pass: <span className="text-white font-mono font-bold select-all">TCA-OWNER-2026!</span>
+                </div>
+              </div>
+
+              {/* 1-Click Link */}
+              <div className="flex items-center justify-between bg-black/60 border border-white/10 px-2.5 py-1.5 text-[9px] text-white/80 font-mono">
+                <span className="truncate">/#owner-portal?key=TCA-OWNER-2026!</span>
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/#owner-portal`);
-                    toast.success('LINK COPIED', { description: 'Direct owner link copied to clipboard.' });
+                    navigator.clipboard.writeText(`${window.location.origin}/#owner-portal?key=TCA-OWNER-2026!`);
+                    toast.success('1-CLICK LINK COPIED', { description: 'Auto-unlock link copied to clipboard.' });
                   }}
-                  className="text-white/50 hover:text-white transition-colors ml-2 shrink-0 p-1"
-                  title="Copy direct owner link"
+                  className="text-white/50 hover:text-white transition-colors ml-2 shrink-0 p-1 cursor-pointer"
+                  title="Copy 1-click auto-unlock link"
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
               </div>
-              <p className="text-[8px] text-white/40 leading-relaxed uppercase">
-                Default Master Key: <span className="text-white font-bold">TCA-OWNER-2026!</span> (Can be customized in Admin Settings)
-              </p>
             </div>
 
             <button
               type="button"
               onClick={onBackToHome}
-              className="w-full text-center text-[9px] uppercase tracking-[0.2em] text-white/35 hover:text-white transition-colors py-1 block"
+              className="w-full text-center text-[9px] uppercase tracking-[0.2em] text-white/35 hover:text-white transition-colors py-1 block cursor-pointer"
             >
               ← RETURN TO PUBLIC STOREFRONT
             </button>
