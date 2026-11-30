@@ -553,7 +553,8 @@ export function AdminPage({
     }
     setIsAuthenticating(true);
 
-    const enteredPassClean = password.trim();
+    const enteredPass = password.trim();
+    const enteredPassClean = enteredPass;
     const enteredPassUpper = enteredPassClean.toUpperCase();
     const enteredPassLower = enteredPassClean.toLowerCase();
     const enteredEmail = email.trim().toLowerCase();
