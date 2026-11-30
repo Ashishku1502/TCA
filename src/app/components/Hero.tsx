@@ -128,7 +128,7 @@ export function Hero({
               src={items[currentIndex].image}
               alt={items[currentIndex].title}
               className="absolute inset-0 w-full h-full object-cover"
-              fetchPriority={currentIndex === 0 ? "high" : "auto"}
+              {...({ fetchpriority: currentIndex === 0 ? "high" : "auto" } as React.ImgHTMLAttributes<HTMLImageElement>)}
               decoding="async"
             />
             <div className="absolute inset-0 bg-black/30 mix-blend-multiply" />

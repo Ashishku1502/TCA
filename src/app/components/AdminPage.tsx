@@ -1,29 +1,29 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { 
-  ArrowLeft, Search, Plus, Trash2, Edit3, Lock, Settings, 
-  DollarSign, Users, Percent, Calendar, BarChart3, Database, 
-  Mail, Globe, X, ExternalLink, RefreshCw, Layers, ShieldCheck, Check,
-  Sliders, AlertTriangle, Eye, Sparkles, ShoppingBag, Terminal,
-  Package, Crown, Activity, Image, TestTube, CreditCard, Truck, MapPin,
-  TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, CheckCheck, FileSpreadsheet,
-  Download, Filter, ArrowUpDown, SlidersHorizontal, Palette
+import {
+  ArrowLeft, Search, Plus, Trash2, Edit3, Lock, Settings,
+  DollarSign, Users, Percent, Calendar, Database,
+  Mail, Globe, X, ExternalLink, RefreshCw, ShieldCheck, Check,
+  Sliders, AlertTriangle, Eye, Terminal,
+  Package, Crown, Image, CreditCard, Truck,
+  TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, FileSpreadsheet,
+  Download, Palette
 } from 'lucide-react';
-import { 
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, 
-  ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar 
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
+  ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts';
 import { toast } from 'sonner';
 import Cropper from 'react-easy-crop';
 import 'react-easy-crop/react-easy-crop.css';
 import { getCroppedImg, getCorsAccessibleUrl, dataURLtoBlob } from '../utils/cropImage';
 import { supabase } from '../lib/supabase';
-import { 
-  CatalogProduct, FunnelSession, PromoCode, Order, Customer, 
-  ActivityLogEntry, MediaAsset, StoreSettings, ABExperiment 
+import {
+  CatalogProduct, FunnelSession, PromoCode, Order, Customer,
+  ActivityLogEntry, MediaAsset, StoreSettings, ABExperiment
 } from '../types';
 import { OrderReceiptCard } from './OrderReceiptCard';
-import { generateTrackingTimeline, parseCarrier } from '../utils/carrier';
+import { generateTrackingTimeline } from '../utils/carrier';
 import { getWebVitals, getPerformanceSnapshot, getNetworkStatus, onNetworkChange } from '../utils/monitoring';
 import { getSecurityStatus } from '../utils/security';
 
@@ -61,7 +61,7 @@ const calculateStatisticalSignificance = (
   const a2 = 0.230389;
   const a3 = 0.000972;
   const a4 = 0.078108;
-  
+
   const x = absZ / Math.sqrt(2);
   const denom = 1 + a1 * x + a2 * x * x + a3 * x * x * x + a4 * x * x * x * x;
   const erfVal = 1 - 1 / Math.pow(denom, 4);
@@ -316,7 +316,7 @@ export function AdminPage({
   onBroadcastNotification
 }: AdminPageProps) {
   const [activeTab, setActiveTab] = useState<'analytics' | 'inventory' | 'orders' | 'customers' | 'campaign' | 'leads' | 'settings' | 'support'>('analytics');
-  
+
   const [logs, setLogs] = useState<string[]>([]);
   const [analyticsLogs, setAnalyticsLogs] = useState<any[]>([]);
 
@@ -454,13 +454,13 @@ export function AdminPage({
     const qIndex = hash.indexOf('?');
     const hashParams = qIndex !== -1 ? new URLSearchParams(hash.substring(qIndex + 1)) : null;
     const urlKey = searchParams.get('key') || searchParams.get('passkey') || searchParams.get('passcode') ||
-                   hashParams?.get('key') || hashParams?.get('passkey') || hashParams?.get('passcode');
+      hashParams?.get('key') || hashParams?.get('passkey') || hashParams?.get('passcode');
 
     const configuredMasterKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
     const urlKeyClean = (urlKey || '').trim();
-    const isUrlKeyValid = 
-      urlKeyClean === configuredMasterKey || 
-      urlKeyClean.toUpperCase() === 'TCA-OWNER-2026!' || 
+    const isUrlKeyValid =
+      urlKeyClean === configuredMasterKey ||
+      urlKeyClean.toUpperCase() === 'TCA-OWNER-2026!' ||
       urlKeyClean.toLowerCase() === 'admin123' ||
       urlKeyClean.toLowerCase() === 'admin';
 
@@ -503,13 +503,13 @@ export function AdminPage({
     const enteredPassLower = enteredPassClean.toLowerCase();
     const enteredEmail = email.trim().toLowerCase();
     const configuredMasterKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
-    const isMasterKey = 
-      enteredPassClean === configuredMasterKey || 
-      enteredPassUpper === 'TCA-OWNER-2026!' || 
+    const isMasterKey =
+      enteredPassClean === configuredMasterKey ||
+      enteredPassUpper === 'TCA-OWNER-2026!' ||
       enteredPassLower === 'admin123' ||
       enteredPassLower === 'admin';
-    
-    const isDesignatedAdminEmail = 
+
+    const isDesignatedAdminEmail =
       enteredEmail === 'teamaccelry@gmail.com' ||
       enteredEmail === 'padala.rohit12@gmail.com' ||
       enteredEmail === 'admin@tcablanks.com' ||
@@ -524,8 +524,8 @@ export function AdminPage({
       if (rememberMe) {
         localStorage.setItem('tca_owner_session', 'authenticated');
       }
-      toast.success('OWNER CLEARANCE VERIFIED', { 
-        description: enteredEmail ? `Master Passkey authenticated for ${enteredEmail}. Welcome to the TCA Owner Console.` : 'Master Passkey authenticated. Welcome to the TCA Owner Console.' 
+      toast.success('OWNER CLEARANCE VERIFIED', {
+        description: enteredEmail ? `Master Passkey authenticated for ${enteredEmail}. Welcome to the TCA Owner Console.` : 'Master Passkey authenticated. Welcome to the TCA Owner Console.'
       });
       setIsAuthenticating(false);
       return;
@@ -538,8 +538,8 @@ export function AdminPage({
       if (rememberMe) {
         localStorage.setItem('tca_owner_session', 'authenticated');
       }
-      toast.success('ADMIN CLEARANCE VERIFIED', { 
-        description: `Administrator session established for ${enteredEmail}.` 
+      toast.success('ADMIN CLEARANCE VERIFIED', {
+        description: `Administrator session established for ${enteredEmail}.`
       });
       setIsAuthenticating(false);
       return;
@@ -555,18 +555,18 @@ export function AdminPage({
       if (error) {
         throw error;
       }
-      
+
       const { data: profile } = await supabase
         .from('profiles')
         .select('tier')
         .eq('id', data.user?.id)
         .single();
-      
-      const isKnownAdmin = profile?.tier === 'admin' || 
-                           authEmail === 'teamaccelry@gmail.com' || 
-                           authEmail === 'padala.rohit12@gmail.com' || 
-                           authEmail === 'admin@tcablanks.com' ||
-                           authEmail === 'admin@tcagarmentservices.com';
+
+      const isKnownAdmin = profile?.tier === 'admin' ||
+        authEmail === 'teamaccelry@gmail.com' ||
+        authEmail === 'padala.rohit12@gmail.com' ||
+        authEmail === 'admin@tcablanks.com' ||
+        authEmail === 'admin@tcagarmentservices.com';
 
       if (isKnownAdmin) {
         setIsAdminAuthenticated(true);
@@ -581,8 +581,8 @@ export function AdminPage({
       }
     } catch (err: any) {
       console.error(err);
-      toast.error('AUTHENTICATION REJECTED', { 
-        description: 'Incorrect owner passcode or credentials. Access denied.' 
+      toast.error('AUTHENTICATION REJECTED', {
+        description: 'Incorrect owner passcode or credentials. Access denied.'
       });
     } finally {
       setIsAuthenticating(false);
@@ -592,7 +592,7 @@ export function AdminPage({
   const handleLogout = async () => {
     sessionStorage.removeItem('tca_owner_session');
     localStorage.removeItem('tca_owner_session');
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut().catch(() => { });
     setIsAdminAuthenticated(false);
     toast.info('PORTAL LOCKED', { description: 'Owner session terminated. Dashboard secured.' });
   };
@@ -767,11 +767,11 @@ export function AdminPage({
       .channel(`admin_messages_${selectedConversationId}`)
       .on(
         'postgres_changes',
-        { 
-          event: 'INSERT', 
-          schema: 'public', 
+        {
+          event: 'INSERT',
+          schema: 'public',
           table: 'messages',
-          filter: `conversation_id=eq.${selectedConversationId}` 
+          filter: `conversation_id=eq.${selectedConversationId}`
         },
         (payload: any) => {
           setChatMessages(prev => {
@@ -858,7 +858,7 @@ export function AdminPage({
         if (!isNaN(d.getTime())) {
           formattedDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         }
-      } catch (e) {}
+      } catch (e) { }
       groups[formattedDate] = (groups[formattedDate] || 0) + (o.total || 0);
     });
 
@@ -928,7 +928,7 @@ export function AdminPage({
       };
     });
   }, [sizingQueries]);
-  
+
   const funnelStats = useMemo(() => {
     let views = 0;
     let details = 0;
@@ -967,7 +967,7 @@ export function AdminPage({
     setDispatchingSessionId(sessionId);
     setIsSendingMail(true);
     setMailLogs([]);
-    
+
     const logs = [
       `CONNECTING: Establishing secure SMTP handshake with mail-relay.tca.systems:587...`,
       `SMTP SECURE: TLS v1.3 encryption channel successfully authorized.`,
@@ -997,7 +997,7 @@ export function AdminPage({
       }
     }, 250);
   };
-  
+
   const handleCreatePromoSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!promoCode.trim()) {
@@ -1037,7 +1037,7 @@ export function AdminPage({
       id: `ASSET-${Math.floor(1000 + Math.random() * 9000)}`,
       name: uploadingAssetName.trim(),
       url: uploadingAssetUrl.trim(),
-      size: Math.floor(100000 + Math.random() * 900000), 
+      size: Math.floor(100000 + Math.random() * 900000),
       type: uploadingAssetType,
       usedIn: [],
       uploadedAt: new Date().toLocaleString()
@@ -1128,13 +1128,13 @@ export function AdminPage({
     try {
       // 2. Fetch the image as a local same-origin Blob URL!
       const blobUrl = await getCorsAccessibleUrl(inputUrl);
-      
+
       // 3. Load the Blob URL into an Image element
       const img = new window.Image();
       if (!blobUrl.startsWith('blob:') && !blobUrl.startsWith('data:')) {
         img.crossOrigin = 'anonymous';
       }
-      
+
       await new Promise<void>((resolve, reject) => {
         img.onload = () => resolve();
         img.onerror = () => reject(new Error('Failed to load image for WebP compilation'));
@@ -1146,16 +1146,16 @@ export function AdminPage({
       canvas.height = img.naturalHeight;
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Could not get 2d context for canvas');
-      
+
       ctx.drawImage(img, 0, 0);
-      
+
       // 4. Export as WebP base64 data URL
       const webpBase64 = canvas.toDataURL('image/webp', 0.8);
-      
+
       // 5. Convert WebP base64 to Blob and upload to Supabase CDN
       const blob = dataURLtoBlob(webpBase64);
       const filePath = `storefront/${key}-${Date.now()}.webp`;
-      
+
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('media')
         .upload(filePath, blob, {
@@ -1170,11 +1170,11 @@ export function AdminPage({
         const { data: urlData } = supabase.storage
           .from('media')
           .getPublicUrl(filePath);
-        
+
         if (urlData?.publicUrl) {
           const finalImageUrl = urlData.publicUrl;
           console.log('Automated WebP paste compilation complete:', finalImageUrl);
-          
+
           // 6. Update state and database with the finalized Supabase WebP URL
           const finalImages = { ...storeSettings.storefrontImages, [key]: finalImageUrl };
           onUpdateStoreSettings({ ...storeSettings, storefrontImages: finalImages });
@@ -1226,7 +1226,7 @@ export function AdminPage({
       description: "Global system defaults updated and broadcasted storefront-wide.",
     });
   };
-  
+
 
 
   // Inventory CRUD & Excel Spreadsheet Viewer States
@@ -1242,7 +1242,7 @@ export function AdminPage({
   const [isExcelInspectorOpen, setIsExcelInspectorOpen] = useState(false);
   const [copiedRawSku, setCopiedRawSku] = useState<string | null>(null);
   const INVENTORY_ITEMS_PER_PAGE = inventoryItemsPerPage || 25;
-  
+
   // Drawer Form States
   const [formId, setFormId] = useState('');
   const [formName, setFormName] = useState('');
@@ -1254,7 +1254,7 @@ export function AdminPage({
   const [formSpecs, setFormSpecs] = useState('');
   const [formStock, setFormStock] = useState(10);
   const [formScarcityMarkup, setFormScarcityMarkup] = useState(false);
-  
+
   // Colors state builder
   const [formColors, setFormColors] = useState<{ name: string; hex: string; image: string }[]>([]);
   const [newColorName, setNewColorName] = useState('');
@@ -1324,7 +1324,7 @@ export function AdminPage({
       if (isNaN(dObj.getTime())) {
         return '';
       }
-      const tzoffset = dObj.getTimezoneOffset() * 60000; 
+      const tzoffset = dObj.getTimezoneOffset() * 60000;
       const adjustedDate = new Date(dObj.getTime() - tzoffset);
       if (isNaN(adjustedDate.getTime())) {
         return '';
@@ -1701,13 +1701,13 @@ export function AdminPage({
       };
 
       onEditProduct(updatedProduct);
-      toast.success('PRODUCT LIVE', { 
+      toast.success('PRODUCT LIVE', {
         description: `${product.name} storefront status synchronized successfully.`,
         style: { fontFamily: "'Outfit', sans-serif" }
       });
     } catch (err: any) {
       console.error(err);
-      toast.error('PUSH FAILED', { 
+      toast.error('PUSH FAILED', {
         description: `Could not push product changes: ${err.message}`,
         style: { fontFamily: "'Outfit', sans-serif" }
       });
@@ -1760,16 +1760,16 @@ export function AdminPage({
   const filteredProducts = useMemo(() => {
     const list = (products || []).filter(p => {
       if (!p) return false;
-      
+
       const q = searchQuery.toLowerCase().trim();
-      const matchesSearch = !q || 
-        p.name.toLowerCase().includes(q) || 
+      const matchesSearch = !q ||
+        p.name.toLowerCase().includes(q) ||
         p.id.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
         (p.description && p.description.toLowerCase().includes(q)) ||
         (p.specs && p.specs.some(s => s.toLowerCase().includes(q)));
-      
-      const matchesCategory = inventoryCategoryFilter === 'ALL' || 
+
+      const matchesCategory = inventoryCategoryFilter === 'ALL' ||
         p.category.toUpperCase() === inventoryCategoryFilter.toUpperCase();
 
       let matchesStock = true;
@@ -1811,8 +1811,8 @@ export function AdminPage({
     return filteredProducts.slice(start, start + inventoryItemsPerPage);
   }, [filteredProducts, inventoryPage, inventoryItemsPerPage]);
 
-  const totalInventoryPages = inventoryItemsPerPage === 0 
-    ? 1 
+  const totalInventoryPages = inventoryItemsPerPage === 0
+    ? 1
     : Math.max(1, Math.ceil(filteredProducts.length / inventoryItemsPerPage));
 
   // Export full spreadsheet to CSV
@@ -1821,7 +1821,7 @@ export function AdminPage({
       toast.error('NO DATA TO EXPORT', { description: 'Master spreadsheet catalog is empty.' });
       return;
     }
-    
+
     const headers = ['SKU ID', 'Product Name', 'Category', 'Price (USD)', 'Stock Pool', 'Available Sizes', 'Colors', 'Technical Specs', 'Image URL'];
     const rows = products.map(p => [
       `"${p.id.replace(/"/g, '""')}"`,
@@ -1855,7 +1855,7 @@ export function AdminPage({
       const currentStock = product.stock !== undefined ? product.stock : 10;
       const newStock = Math.max(0, currentStock + delta);
       const updated = { ...product, stock: newStock, hasChanges: true };
-      
+
       await onEditProduct(updated);
       await supabase.from('products').update({ stock: newStock }).eq('id', product.id);
 
@@ -1869,7 +1869,7 @@ export function AdminPage({
 
   const filteredOrders = useMemo(() => {
     return (orders || []).filter(order => {
-      const matchesSearch = 
+      const matchesSearch =
         order.id.toLowerCase().includes(orderSearchQuery.toLowerCase()) ||
         order.customerName.toLowerCase().includes(orderSearchQuery.toLowerCase()) ||
         order.customerEmail.toLowerCase().includes(orderSearchQuery.toLowerCase());
@@ -1880,7 +1880,7 @@ export function AdminPage({
 
   const filteredCustomers = useMemo(() => {
     return (customers || []).filter(customer => {
-      const matchesSearch = 
+      const matchesSearch =
         customer.name.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
         customer.email.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
         customer.location.toLowerCase().includes(customerSearchQuery.toLowerCase());
@@ -2179,11 +2179,11 @@ export function AdminPage({
       {showGridBackdrop && (
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:32px_32px] opacity-70 pointer-events-none fixed" />
       )}
-      
+
       {/* HEADER SECTION NAVBAR */}
       <header className={`w-full ${curTheme.headerBg} backdrop-blur-md border-b ${highContrastMode ? 'border-white/40 border-b-2' : curTheme.accentBorderSubtle} px-6 sm:px-12 py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative z-20`}>
         <div className="flex items-center gap-4">
-          <button 
+          <button
             onClick={onBackToHome}
             className={`w-10 h-10 border ${curTheme.accentBorderSubtle} flex items-center justify-center hover:bg-white hover:text-black transition-all group cursor-pointer`}
           >
@@ -2274,11 +2274,11 @@ export function AdminPage({
 
       {/* DASHBOARD CONTAINER BODY */}
       <main className="max-w-[1440px] mx-auto px-6 sm:px-12 py-12 space-y-12">
-        
+
         {/* TABS 1: CORE VISUAL ANALYTICS & SCARS TELEMETRY */}
         {activeTab === 'analytics' && (
           <div className="space-y-12 animate-fade-in">
-            
+
             {/* KPI METRIC CARDS Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6">
               <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
@@ -2350,7 +2350,7 @@ export function AdminPage({
 
             {/* UPPER DATA CHARTS LAYER */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              
+
               {/* Gross Sales over time AreaChart (8 Columns) */}
               <div className="lg:col-span-8 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8">
                 <div className="flex justify-between items-center mb-8 pb-4 border-b border-white/5">
@@ -2365,8 +2365,8 @@ export function AdminPage({
                     <AreaChart data={salesTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <defs>
                         <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#ffffff" stopOpacity={0.15}/>
-                          <stop offset="95%" stopColor="#ffffff" stopOpacity={0}/>
+                          <stop offset="5%" stopColor="#ffffff" stopOpacity={0.15} />
+                          <stop offset="95%" stopColor="#ffffff" stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid stroke="#1c1c1f" strokeDasharray="3 3" vertical={false} />
@@ -2384,7 +2384,7 @@ export function AdminPage({
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">TRAFFIC CHANNELS</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Influx Distributions</h4>
-                  
+
                   <div className="h-[180px] w-full relative flex items-center justify-center">
                     <ResponsiveContainer width="100%" height={180}>
                       <PieChart>
@@ -2427,27 +2427,27 @@ export function AdminPage({
 
             {/* LOWER TELEMETRY LAYER: VERTICAL FUNNEL AND REAL-TIME TICKER */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-8">
-              
+
               {/* Column 1: Vertical conversion funnel (5 Columns) */}
               <div className="lg:col-span-5 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">TELEMETRY TIER FILTER</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Storefront Conversion Funnel</h4>
-                  
+
                   <div className="space-y-4">
                     {funnelStats.map((stat, idx) => {
                       const stepWidth = 100 - (idx * 12);
                       return (
                         <div key={idx} className="relative group">
-                          <div 
+                          <div
                             className="h-14 bg-black/40 border border-white/10 hover:border-white/30 transition-all flex items-center justify-between px-4 relative overflow-hidden"
                             style={{ width: `${stepWidth}%`, marginLeft: `${(100 - stepWidth) / 2}%` }}
                           >
-                            <div 
-                              className="absolute inset-y-0 left-0 bg-white/[0.02] border-r border-white/5 transition-all duration-700 pointer-events-none" 
-                              style={{ width: `${stat.rate}%` }} 
+                            <div
+                              className="absolute inset-y-0 left-0 bg-white/[0.02] border-r border-white/5 transition-all duration-700 pointer-events-none"
+                              style={{ width: `${stat.rate}%` }}
                             />
-                            
+
                             <div className="flex items-center gap-3 relative z-10">
                               <span className="font-mono text-xs font-bold text-white/30">0{idx + 1}</span>
                               <div>
@@ -2469,7 +2469,7 @@ export function AdminPage({
                     })}
                   </div>
                 </div>
-                
+
                 <div className="mt-8 pt-4 border-t border-white/5 text-[9px] font-mono text-white/40 uppercase">
                   <span>// calculated dynamically across all active and historical client sessions</span>
                 </div>
@@ -2575,7 +2575,7 @@ export function AdminPage({
                     poor: 'text-red-400 border-red-950/40 bg-red-950/10'
                   };
                   return (
-                    <div key={name} className={`border p-4 flex flex-col justify-between h-[120px] transition-all hover:border-white/25 ${ratingColors[data.rating as 'good'|'needs-improvement'|'poor']}`}>
+                    <div key={name} className={`border p-4 flex flex-col justify-between h-[120px] transition-all hover:border-white/25 ${ratingColors[data.rating as 'good' | 'needs-improvement' | 'poor']}`}>
                       <div>
                         <span className="text-[9px] uppercase tracking-widest font-mono opacity-50 block">{name}</span>
                         <span className="text-[8px] uppercase tracking-wider opacity-40 font-bold block leading-normal mt-0.5">{data.label}</span>
@@ -2594,7 +2594,7 @@ export function AdminPage({
                 {/* Performance Metrics Column (4 columns) */}
                 <div className="lg:col-span-4 space-y-4">
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.25em] font-mono font-bold block mb-1">// TELEMETRY BENCHMARKS</span>
-                  
+
                   {perfSnapshot ? (
                     <div className="border border-white/5 bg-black/40 p-5 space-y-3.5 font-mono text-[10px] text-white/80">
                       <div className="flex justify-between border-b border-white/[0.03] pb-2">
@@ -2684,7 +2684,7 @@ export function AdminPage({
         {/* TABS 2: PRODUCT INVENTORY CRUD MANAGER */}
         {activeTab === 'inventory' && (
           <div className="space-y-8 animate-fade-in">
-            
+
             {/* Inventory Alerts & Sync Deck */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-[#0d0d0e] p-6 sm:p-8 border border-white/10">
               {/* Left pane: Sync Engine (6 Columns) */}
@@ -2703,7 +2703,7 @@ export function AdminPage({
                       try {
                         const { data, error } = await supabase.from('products').select('id, name, public_data');
                         if (error) throw error;
-                        
+
                         for (const p of data || []) {
                           const updatedPublicData = p.public_data ? { ...p.public_data, stock: 500 } : null;
                           await supabase
@@ -2711,12 +2711,12 @@ export function AdminPage({
                             .update({ stock: 500, public_data: updatedPublicData })
                             .eq('id', p.id);
                         }
-                        
+
                         toast.dismiss();
                         toast.success("INVENTORY SYNC COMPLETED", {
                           description: "All products stock levels successfully re-synced to 500 units B2B pool."
                         });
-                        
+
                         setTimeout(() => window.location.reload(), 1500);
                       } catch (err: any) {
                         toast.dismiss();
@@ -2759,7 +2759,7 @@ export function AdminPage({
               {/* Right pane: Stock Alerts (6 Columns) */}
               <div className="lg:col-span-6 space-y-3">
                 <span className="text-[9px] text-white/40 uppercase tracking-[0.25em] font-mono font-bold block">// CRITICAL STOCK WARNING ALERTS</span>
-                
+
                 {(() => {
                   const outOfStock = products.filter(p => p.stock === 0);
                   const lowStock = products.filter(p => p.stock !== undefined && p.stock > 0 && p.stock <= 5);
@@ -2904,11 +2904,10 @@ export function AdminPage({
                     <button
                       key={cat}
                       onClick={() => setInventoryCategoryFilter(cat)}
-                      className={`px-3 py-1 text-[9px] font-mono uppercase font-bold tracking-wider shrink-0 transition-all cursor-pointer border ${
-                        isSelected 
-                          ? 'bg-white text-black border-white' 
+                      className={`px-3 py-1 text-[9px] font-mono uppercase font-bold tracking-wider shrink-0 transition-all cursor-pointer border ${isSelected
+                          ? 'bg-white text-black border-white'
                           : 'bg-black/40 text-white/50 border-white/10 hover:text-white hover:border-white/30'
-                      }`}
+                        }`}
                     >
                       {cat} ({categoryCounts[cat]})
                     </button>
@@ -2942,7 +2941,7 @@ export function AdminPage({
                       const isScarcityApplied = (product.scarcityMarkup && isLowStock);
 
                       return (
-                        <motion.tr 
+                        <motion.tr
                           key={product.id}
                           layout
                           initial={{ opacity: 0 }}
@@ -2952,7 +2951,7 @@ export function AdminPage({
                         >
                           {/* Image Thumbnail */}
                           <td className="py-3 px-4">
-                            <div 
+                            <div
                               onClick={() => {
                                 setSelectedExcelProduct(product);
                                 setIsExcelInspectorOpen(true);
@@ -2960,10 +2959,10 @@ export function AdminPage({
                               className="w-12 h-14 bg-black/60 border border-white/10 overflow-hidden flex-shrink-0 cursor-pointer relative group/img"
                               title="Click to inspect spreadsheet record"
                             >
-                              <img 
-                                src={product.image} 
-                                alt={product.name} 
-                                className="w-full h-full object-cover group-hover/img:scale-110 transition-transform duration-300" 
+                              <img
+                                src={product.image}
+                                alt={product.name}
+                                className="w-full h-full object-cover group-hover/img:scale-110 transition-transform duration-300"
                               />
                             </div>
                           </td>
@@ -2997,7 +2996,7 @@ export function AdminPage({
                           {/* Product Details & Status */}
                           <td className="py-3 px-6">
                             <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <span 
+                              <span
                                 onClick={() => {
                                   setSelectedExcelProduct(product);
                                   setIsExcelInspectorOpen(true);
@@ -3039,16 +3038,15 @@ export function AdminPage({
                           {/* Warehouse Stock + Quick Stepper */}
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-1.5">
-                              <span className={`px-2 py-0.5 text-[9px] uppercase font-bold border ${
-                                isOutOfStock 
-                                  ? 'bg-red-950/50 text-red-400 border-red-900/60' 
-                                  : isLowStock 
-                                  ? 'bg-amber-950/50 text-amber-400 border-amber-900/60' 
-                                  : 'bg-black border-white/10 text-emerald-400'
-                              }`}>
+                              <span className={`px-2 py-0.5 text-[9px] uppercase font-bold border ${isOutOfStock
+                                  ? 'bg-red-950/50 text-red-400 border-red-900/60'
+                                  : isLowStock
+                                    ? 'bg-amber-950/50 text-amber-400 border-amber-900/60'
+                                    : 'bg-black border-white/10 text-emerald-400'
+                                }`}>
                                 {product.stock !== undefined ? `${product.stock}` : '500'}
                               </span>
-                              
+
                               <div className="flex items-center border border-white/15 divide-x divide-white/15 bg-black/60">
                                 <button
                                   type="button"
@@ -3073,8 +3071,8 @@ export function AdminPage({
                           {/* Available Sizes from Spreadsheet */}
                           <td className="py-3 px-4">
                             <div className="flex flex-wrap gap-1 max-w-[130px]">
-                              {(product.sizes && product.sizes.length > 0 
-                                ? product.sizes 
+                              {(product.sizes && product.sizes.length > 0
+                                ? product.sizes
                                 : ['S', 'M', 'L', 'XL']
                               ).slice(0, 4).map((s, idx) => (
                                 <span key={idx} className="px-1 py-0.5 bg-white/5 border border-white/10 text-[8px] text-white/70">
@@ -3095,10 +3093,10 @@ export function AdminPage({
                               <div className="flex -space-x-1 overflow-hidden">
                                 {(product.colors && product.colors.length > 0 ? product.colors : [{ hex: '#111' }])
                                   .slice(0, 3).map((col, idx) => (
-                                    <span 
-                                      key={idx} 
-                                      className="inline-block w-3.5 h-3.5 rounded-full ring-1 ring-black border border-white/20" 
-                                      style={{ backgroundColor: col.hex || '#222' }} 
+                                    <span
+                                      key={idx}
+                                      className="inline-block w-3.5 h-3.5 rounded-full ring-1 ring-black border border-white/20"
+                                      style={{ backgroundColor: col.hex || '#222' }}
                                     />
                                   ))}
                               </div>
@@ -3188,7 +3186,7 @@ export function AdminPage({
                   >
                     Prev
                   </button>
-                  
+
                   {Array.from({ length: totalInventoryPages }).map((_, idx) => {
                     const pageNum = idx + 1;
                     if (
@@ -3200,11 +3198,10 @@ export function AdminPage({
                         <button
                           key={pageNum}
                           onClick={() => setInventoryPage(pageNum)}
-                          className={`px-3 py-1.5 border transition-all font-bold text-[10px] cursor-pointer ${
-                            inventoryPage === pageNum
+                          className={`px-3 py-1.5 border transition-all font-bold text-[10px] cursor-pointer ${inventoryPage === pageNum
                               ? 'bg-white border-white text-black font-extrabold'
                               : 'border-white/20 hover:border-white text-white'
-                          }`}
+                            }`}
                         >
                           {pageNum}
                         </button>
@@ -3313,11 +3310,10 @@ export function AdminPage({
                   <button
                     key={status}
                     onClick={() => setOrderStatusFilter(status)}
-                    className={`py-2.5 px-4 text-[9px] font-bold tracking-widest uppercase border transition-all ${
-                      orderStatusFilter === status
+                    className={`py-2.5 px-4 text-[9px] font-bold tracking-widest uppercase border transition-all ${orderStatusFilter === status
                         ? 'bg-[#f4f4f0] text-black border-[#f4f4f0]'
                         : 'bg-black/40 text-white/40 border-white/10 hover:text-white hover:border-white/30'
-                    }`}
+                      }`}
                   >
                     {status}
                   </button>
@@ -3348,11 +3344,9 @@ export function AdminPage({
                           <React.Fragment key={order.id}>
                             <motion.tr
                               layout="position"
-                              className={`hover:bg-white/[0.02] transition-colors ${
-                                order.status === 'pending_b2b_approval' ? 'border-l-2 border-l-amber-500 bg-amber-950/[0.03]' : ''
-                              } ${
-                                isExpanded ? 'bg-white/[0.02] border-b-0' : ''
-                              }`}
+                              className={`hover:bg-white/[0.02] transition-colors ${order.status === 'pending_b2b_approval' ? 'border-l-2 border-l-amber-500 bg-amber-950/[0.03]' : ''
+                                } ${isExpanded ? 'bg-white/[0.02] border-b-0' : ''
+                                }`}
                             >
                               <td className="py-4 px-6 font-bold tracking-wider text-white">
                                 {order.id}
@@ -3374,19 +3368,18 @@ export function AdminPage({
                               </td>
                               <td className="py-4 px-6">
                                 <span
-                                  className={`px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider border ${
-                                    order.status === 'pending_b2b_approval'
+                                  className={`px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider border ${order.status === 'pending_b2b_approval'
                                       ? 'bg-amber-950/40 text-amber-400 border-amber-900/60 animate-pulse'
                                       : order.status === 'delivered'
-                                      ? 'bg-emerald-950/40 text-emerald-400 border-emerald-900/60'
-                                      : order.status === 'shipped'
-                                      ? 'bg-blue-950/40 text-blue-400 border-blue-900/60'
-                                      : order.status === 'pending'
-                                      ? 'bg-amber-950/40 text-amber-500 border-amber-900/60 animate-pulse'
-                                      : order.status === 'confirmed'
-                                      ? 'bg-zinc-900 text-white border-zinc-700'
-                                      : 'bg-red-950/40 text-red-400 border-red-900/60'
-                                  }`}
+                                        ? 'bg-emerald-950/40 text-emerald-400 border-emerald-900/60'
+                                        : order.status === 'shipped'
+                                          ? 'bg-blue-950/40 text-blue-400 border-blue-900/60'
+                                          : order.status === 'pending'
+                                            ? 'bg-amber-950/40 text-amber-500 border-amber-900/60 animate-pulse'
+                                            : order.status === 'confirmed'
+                                              ? 'bg-zinc-900 text-white border-zinc-700'
+                                              : 'bg-red-950/40 text-red-400 border-red-900/60'
+                                    }`}
                                 >
                                   {order.status === 'pending_b2b_approval' ? 'B2B DRAFT' : order.status}
                                 </span>
@@ -3434,7 +3427,7 @@ export function AdminPage({
                                               <span>B2B TRADE DISCOUNT (%)</span>
                                               <span className="text-amber-400 font-extrabold text-[10px]">{wholesaleApprovalDiscount}% OFF</span>
                                             </div>
-                                            <input 
+                                            <input
                                               type="range"
                                               min={0}
                                               max={60}
@@ -3461,7 +3454,7 @@ export function AdminPage({
                                           <h6 className="text-[9px] uppercase font-bold tracking-widest text-white/40 flex items-center gap-1.5 font-mono">
                                             <Package className="w-3.5 h-3.5" /> LOGISTICS TELEMETRY HUD
                                           </h6>
-                                          
+
                                           <div className="space-y-3 font-mono">
                                             <div className="flex gap-2">
                                               {(['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const).map((status) => (
@@ -3472,11 +3465,10 @@ export function AdminPage({
                                                     const res = await onUpdateOrderStatus(order.id, status, trackingInputs[order.id] || order.trackingNumber);
                                                     console.log(`[UI Response] status button [${status}] result:`, res);
                                                   }}
-                                                  className={`flex-1 py-1.5 border text-[8px] uppercase font-bold transition-all ${
-                                                    order.status === status
+                                                  className={`flex-1 py-1.5 border text-[8px] uppercase font-bold transition-all ${order.status === status
                                                       ? 'bg-[#f4f4f0] text-black border-[#f4f4f0]'
                                                       : 'bg-transparent text-white/40 border-white/10 hover:text-white hover:border-white/30'
-                                                  }`}
+                                                    }`}
                                                 >
                                                   {status}
                                                 </button>
@@ -3490,11 +3482,10 @@ export function AdminPage({
                                                   const res = await onUpdateOrderStatus(order.id, 'confirmed', trackingInputs[order.id] || order.trackingNumber);
                                                   console.log(`[UI Response] MARK AS PAID result:`, res);
                                                 }}
-                                                className={`flex-1 py-2 text-[9px] uppercase font-bold tracking-widest transition-all ${
-                                                  order.status === 'confirmed'
+                                                className={`flex-1 py-2 text-[9px] uppercase font-bold tracking-widest transition-all ${order.status === 'confirmed'
                                                     ? 'bg-emerald-600 text-white border border-emerald-600'
                                                     : 'bg-emerald-600/20 text-emerald-400 border border-emerald-600/30 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 cursor-pointer'
-                                                }`}
+                                                  }`}
                                               >
                                                 MARK AS PAID
                                               </button>
@@ -3504,11 +3495,10 @@ export function AdminPage({
                                                   const res = await onUpdateOrderStatus(order.id, 'pending', trackingInputs[order.id] || order.trackingNumber);
                                                   console.log(`[UI Response] MARK AS UNPAID result:`, res);
                                                 }}
-                                                className={`flex-1 py-2 text-[9px] uppercase font-bold tracking-widest transition-all ${
-                                                  order.status === 'pending'
+                                                className={`flex-1 py-2 text-[9px] uppercase font-bold tracking-widest transition-all ${order.status === 'pending'
                                                     ? 'bg-red-600 text-white border border-red-600'
                                                     : 'bg-red-600/20 text-red-400 border border-red-600/30 hover:bg-red-600 hover:text-white hover:border-red-600 cursor-pointer'
-                                                }`}
+                                                  }`}
                                               >
                                                 MARK AS UNPAID
                                               </button>
@@ -3639,8 +3629,8 @@ export function AdminPage({
               ) : (
                 <div className="space-y-4">
                   {customers.filter(c => c.wholesaleStatus === 'pending').map((cust) => (
-                    <div 
-                      key={cust.id} 
+                    <div
+                      key={cust.id}
                       className="border border-white/10 hover:border-white/20 bg-black/40 p-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-6 transition-all"
                     >
                       <div className="space-y-2 text-left">
@@ -3665,7 +3655,7 @@ export function AdminPage({
                         {cust.wholesaleLicenseUrl && (
                           <div className="pt-1.5 flex items-center gap-2">
                             <FileText className="w-4.5 h-4.5 text-zinc-400" />
-                            <a 
+                            <a
                               href={cust.wholesaleLicenseUrl}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -3678,13 +3668,13 @@ export function AdminPage({
                       </div>
 
                       <div className="flex items-center gap-3 w-full md:w-auto font-mono text-[9px] font-bold uppercase select-none">
-                        <button 
+                        <button
                           onClick={() => handleWholesaleReject(cust)}
                           className="px-4 py-2 bg-transparent border border-red-500/20 hover:border-red-500/50 text-red-400 hover:bg-red-500/5 transition-all text-center flex-grow md:flex-grow-0 cursor-pointer"
                         >
                           Decline Application
                         </button>
-                        <button 
+                        <button
                           onClick={() => {
                             setWholesaleApprovalTarget(cust);
                             setWholesaleApprovalDiscount(15); // default
@@ -3771,11 +3761,10 @@ export function AdminPage({
                   <button
                     key={tier}
                     onClick={() => setCustomerTierFilter(tier)}
-                    className={`py-2.5 px-4 text-[9px] font-bold tracking-widest uppercase border transition-all ${
-                      customerTierFilter === tier
+                    className={`py-2.5 px-4 text-[9px] font-bold tracking-widest uppercase border transition-all ${customerTierFilter === tier
                         ? 'bg-[#f4f4f0] text-black border-[#f4f4f0]'
                         : 'bg-black/40 text-white/40 border-white/10 hover:text-white hover:border-white/30'
-                    }`}
+                      }`}
                   >
                     {tier} TIER
                   </button>
@@ -3821,13 +3810,12 @@ export function AdminPage({
                         </td>
                         <td className="py-4 px-6">
                           <span
-                            className={`px-2 py-0.5 text-[8px] font-mono tracking-widest font-extrabold uppercase border ${
-                              cust.tier === 'vip'
+                            className={`px-2 py-0.5 text-[8px] font-mono tracking-widest font-extrabold uppercase border ${cust.tier === 'vip'
                                 ? 'bg-amber-950/40 text-amber-500 border-amber-900/60'
                                 : cust.tier === 'regular'
-                                ? 'bg-zinc-900 text-white/80 border-zinc-700'
-                                : 'bg-white text-black border-white'
-                            }`}
+                                  ? 'bg-zinc-900 text-white/80 border-zinc-700'
+                                  : 'bg-white text-black border-white'
+                              }`}
                           >
                             {cust.tier}
                           </span>
@@ -3967,7 +3955,7 @@ export function AdminPage({
                           multiplier = 2.0;
                           segmentName = 'ENGAGED';
                         }
-                        
+
                         const avgOrder = cust.ordersCount > 0 ? (cust.totalSpend / cust.ordersCount) : averageOrderValue;
                         const predictiveLtv = cust.totalSpend + (avgOrder * multiplier);
 
@@ -3986,12 +3974,11 @@ export function AdminPage({
                               {cust.ordersCount} Orders
                             </td>
                             <td className="py-4 px-6">
-                              <span className={`px-2 py-0.5 text-[8px] font-extrabold uppercase border ${
-                                segmentName === 'VIP' ? 'bg-amber-950/40 text-amber-500 border-amber-900/60' :
-                                segmentName === 'B2B' ? 'bg-blue-950/40 text-blue-400 border-blue-900/60' :
-                                segmentName === 'ENGAGED' ? 'bg-emerald-950/40 text-emerald-400 border-emerald-900/60' :
-                                'bg-red-950/40 text-red-400 border-red-900/60'
-                              }`}>
+                              <span className={`px-2 py-0.5 text-[8px] font-extrabold uppercase border ${segmentName === 'VIP' ? 'bg-amber-950/40 text-amber-500 border-amber-900/60' :
+                                  segmentName === 'B2B' ? 'bg-blue-950/40 text-blue-400 border-blue-900/60' :
+                                    segmentName === 'ENGAGED' ? 'bg-emerald-950/40 text-emerald-400 border-emerald-900/60' :
+                                      'bg-red-950/40 text-red-400 border-red-900/60'
+                                }`}>
                                 {segmentName}
                               </span>
                             </td>
@@ -4082,16 +4069,16 @@ export function AdminPage({
         {/* TABS 5: PROMOTIONAL ENGINES & A/B EXPERIMENTAL SCHEMAS */}
         {activeTab === 'campaign' && (
           <div className="space-y-12 animate-fade-in">
-            
+
             {/* Top row overrides: countdown and marquee */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              
+
               {/* Countdown overrides (6 columns) */}
               <div className="lg:col-span-6 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CAPSULE LAUNCH PORTAL</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Drop Countdown Override</h4>
-                  
+
                   <p className="text-xs text-white/50 leading-relaxed font-light mb-8">
                     Update the target release countdown date dispatched straight to the storefront early-access landing visual timer:
                   </p>
@@ -4127,7 +4114,7 @@ export function AdminPage({
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">HEADER MARQUEE OVERRIDES</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Announcement Marquees Broadcasting</h4>
-                  
+
                   <p className="text-xs text-white/50 leading-relaxed font-light mb-8">
                     Rewrite bulleted scrolling tickers displaying in loop at the bottom of the hero page:
                   </p>
@@ -4173,8 +4160,8 @@ export function AdminPage({
                 <form onSubmit={handleBroadcastSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
                   <div className="lg:col-span-3 flex flex-col gap-1.5">
                     <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono">NOTIFICATION TITLE</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. VIP EARLY ACCESS IS LIVE"
                       value={broadcasterTitle}
@@ -4185,8 +4172,8 @@ export function AdminPage({
 
                   <div className="lg:col-span-5 flex flex-col gap-1.5">
                     <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono">NOTIFICATION MESSAGE</label>
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       required
                       placeholder="e.g. We have unlocked modular blanks and swatches early for registered partners..."
                       value={broadcasterMessage}
@@ -4228,7 +4215,7 @@ export function AdminPage({
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">PROMOTION CODE PROTOC ENGINE</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Deploy New Promotional Code</h4>
-                  
+
                   <p className="text-xs text-white/50 leading-relaxed font-light mb-8">
                     Generate unique promo voucher keys, establish type matrices, cap maximum uses, and broadcast to customer transactions:
                   </p>
@@ -4351,13 +4338,12 @@ export function AdminPage({
                               {promo.code}
                             </td>
                             <td className="py-3.5 px-4">
-                              <span className={`px-2 py-0.5 border text-[8px] font-bold uppercase tracking-widest ${
-                                promo.type === 'percentage' 
+                              <span className={`px-2 py-0.5 border text-[8px] font-bold uppercase tracking-widest ${promo.type === 'percentage'
                                   ? 'border-emerald-900/60 bg-emerald-950/20 text-emerald-400'
                                   : promo.type === 'flat'
-                                  ? 'border-blue-900/60 bg-blue-950/20 text-blue-400'
-                                  : 'border-zinc-700 bg-zinc-800 text-white'
-                              }`}>
+                                    ? 'border-blue-900/60 bg-blue-950/20 text-blue-400'
+                                    : 'border-zinc-700 bg-zinc-800 text-white'
+                                }`}>
                                 {promo.type.replace('_', ' ')}
                               </span>
                             </td>
@@ -4384,11 +4370,10 @@ export function AdminPage({
                                       description: `Code ${promo.code} is now ${!promo.isActive ? 'active' : 'inactive'}.`,
                                     });
                                   }}
-                                  className={`px-2 py-1 text-[8px] font-extrabold uppercase border ${
-                                    promo.isActive 
+                                  className={`px-2 py-1 text-[8px] font-extrabold uppercase border ${promo.isActive
                                       ? 'bg-emerald-950/40 text-emerald-400 border-emerald-900/60 hover:bg-transparent hover:text-white/60'
                                       : 'bg-zinc-900 text-white/30 border-zinc-700 hover:bg-[#f4f4f0] hover:text-black'
-                                  }`}
+                                    }`}
                                 >
                                   {promo.isActive ? 'ACTIVE' : 'MUTED'}
                                 </button>
@@ -4470,9 +4455,8 @@ export function AdminPage({
                       <div className="flex justify-between items-start">
                         <div>
                           <div className="flex items-center gap-2 mb-1.5">
-                            <span className={`w-2 h-2 rounded-full ${
-                              exp.status === 'running' ? 'bg-amber-500 animate-pulse' : exp.status === 'paused' ? 'bg-zinc-600' : 'bg-emerald-500'
-                            }`} />
+                            <span className={`w-2 h-2 rounded-full ${exp.status === 'running' ? 'bg-amber-500 animate-pulse' : exp.status === 'paused' ? 'bg-zinc-600' : 'bg-emerald-500'
+                              }`} />
                             <span className="text-[9px] text-white/40 font-mono font-bold uppercase tracking-widest">{exp.status}</span>
                           </div>
                           <h5 className="text-sm uppercase font-extrabold tracking-wider text-white">{exp.name}</h5>
@@ -4643,7 +4627,7 @@ export function AdminPage({
         {/* TABS 4: LEADS REGISTRIES, SESSION FUNNELS & DATA */}
         {activeTab === 'leads' && (
           <div className="space-y-12 animate-fade-in">
-            
+
             {/* HORIZONTAL CONVERSION PIPELINE STATS */}
             <div className="space-y-6">
               <div className="border-b border-white/10 pb-4">
@@ -4707,7 +4691,7 @@ export function AdminPage({
                         const isExpanded = expandedSessionId === session.id;
                         const hasEmail = !!session.email;
                         const sessionEmail = session.email || customEmailBind[session.id] || '';
-                        
+
                         return (
                           <React.Fragment key={session.id}>
                             <tr className={`hover:bg-white/[0.02] cursor-pointer transition-colors ${isExpanded ? 'bg-white/[0.01]' : ''}`} onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}>
@@ -4803,11 +4787,10 @@ export function AdminPage({
                                     <button
                                       onClick={() => handleTriggerRecoveryEmail(session.id, sessionEmail || 'recovery-prospect@nyc.net')}
                                       disabled={!sessionEmail && !session.email && !customEmailBind[session.id]}
-                                      className={`px-3 py-1 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all ${
-                                        (!sessionEmail && !session.email && !customEmailBind[session.id])
-                                        ? 'bg-zinc-900 border border-white/5 text-white/20 cursor-not-allowed'
-                                        : 'bg-white text-black hover:bg-transparent hover:text-white border border-white'
-                                      }`}
+                                      className={`px-3 py-1 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all ${(!sessionEmail && !session.email && !customEmailBind[session.id])
+                                          ? 'bg-zinc-900 border border-white/5 text-white/20 cursor-not-allowed'
+                                          : 'bg-white text-black hover:bg-transparent hover:text-white border border-white'
+                                        }`}
                                     >
                                       DISPATCH OFFER
                                     </button>
@@ -4845,7 +4828,7 @@ export function AdminPage({
 
             {/* Upper Section: Predictive drop demand & Sizing query charts */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              
+
               {/* Pre-drop Intent Predictive BarChart (7 Columns) */}
               <div className="lg:col-span-7 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8">
                 <div className="flex justify-between items-center mb-8 pb-4 border-b border-white/5">
@@ -4857,7 +4840,7 @@ export function AdminPage({
                     Bot Protected
                   </span>
                 </div>
-                
+
                 <div className="h-[240px] w-full text-[10px] font-mono">
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={predictiveDemandData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -4881,7 +4864,7 @@ export function AdminPage({
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">SIZING ANALYTICS MATRICES</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Recommended Size Queries Distribution</h4>
-                  
+
                   <div className="h-[180px] w-full relative flex items-center justify-center">
                     <ResponsiveContainer width="100%" height={180}>
                       <PieChart>
@@ -4962,7 +4945,7 @@ export function AdminPage({
 
             {/* Subscriber bulletin emails & checkout orders registers */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              
+
               {/* Completed checkouts */}
               <div className="space-y-6">
                 <div className="flex justify-between items-end border-b border-white/10 pb-4">
@@ -5155,11 +5138,10 @@ export function AdminPage({
                     <div
                       key={th.id}
                       onClick={() => handleSelectTheme(th.id)}
-                      className={`p-4 border transition-all cursor-pointer relative overflow-hidden group select-none ${
-                        isSelected 
-                          ? `${th.accentBorder} bg-black/90 ring-1 ring-white/40 shadow-lg` 
+                      className={`p-4 border transition-all cursor-pointer relative overflow-hidden group select-none ${isSelected
+                          ? `${th.accentBorder} bg-black/90 ring-1 ring-white/40 shadow-lg`
                           : 'border-white/10 bg-black/40 hover:border-white/30 hover:bg-black/60'
-                      }`}
+                        }`}
                     >
                       {isSelected && (
                         <div className="absolute top-0 right-0 w-8 h-8 flex items-center justify-center bg-white/10 border-b border-l border-white/20">
@@ -5203,11 +5185,10 @@ export function AdminPage({
                       localStorage.setItem('tca_admin_high_contrast', String(next));
                       toast.success(next ? 'HIGH CONTRAST ACTIVE' : 'STANDARD CONTRAST RESTORED');
                     }}
-                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${
-                      highContrastMode 
-                        ? `${curTheme.accentBg} border-white` 
+                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${highContrastMode
+                        ? `${curTheme.accentBg} border-white`
                         : 'border-white/20 text-white/50 hover:text-white'
-                    }`}
+                      }`}
                   >
                     {highContrastMode ? '[ ENABLED ]' : '[ DISABLED ]'}
                   </button>
@@ -5230,11 +5211,10 @@ export function AdminPage({
                       localStorage.setItem('tca_admin_grid_backdrop', String(next));
                       toast.success(next ? 'GRID MATRIX VISIBLE' : 'GRID MATRIX HIDDEN');
                     }}
-                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${
-                      showGridBackdrop 
-                        ? `${curTheme.accentBg} border-white` 
+                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${showGridBackdrop
+                        ? `${curTheme.accentBg} border-white`
                         : 'border-white/20 text-white/50 hover:text-white'
-                    }`}
+                      }`}
                   >
                     {showGridBackdrop ? '[ ENABLED ]' : '[ DISABLED ]'}
                   </button>
@@ -5243,7 +5223,7 @@ export function AdminPage({
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              
+
               {/* Column 1: Store Config (4 Columns) */}
               <div className="lg:col-span-4 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
                 <div>
@@ -5320,7 +5300,7 @@ export function AdminPage({
                   {/* Payment Gateways Config */}
                   <div className="space-y-3 pt-2 border-t border-white/5">
                     <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono block">TRANSACTING PAYMENT GATEWAYS</span>
-                    
+
                     <div className="space-y-2">
                       {storeSettings.paymentGateways.map((gate, i) => (
                         <div key={i} className="flex justify-between items-center bg-black/40 border border-white/5 px-4 py-2.5">
@@ -5328,7 +5308,7 @@ export function AdminPage({
                           <button
                             type="button"
                             onClick={() => {
-                              const updatedGates = storeSettings.paymentGateways.map((g, idx) => 
+                              const updatedGates = storeSettings.paymentGateways.map((g, idx) =>
                                 idx === i ? { ...g, enabled: !g.enabled } : g
                               );
                               onUpdateStoreSettings({ ...storeSettings, paymentGateways: updatedGates });
@@ -5336,11 +5316,10 @@ export function AdminPage({
                                 description: `${gate.name} status updated in gateway interface.`,
                               });
                             }}
-                            className={`px-3 py-1 text-[8px] font-extrabold uppercase border ${
-                              gate.enabled 
-                                ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                            className={`px-3 py-1 text-[8px] font-extrabold uppercase border ${gate.enabled
+                                ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                                 : 'bg-zinc-900 text-white/35 border-zinc-700'
-                            }`}
+                              }`}
                           >
                             {gate.enabled ? 'ACTIVE' : 'MUTED'}
                           </button>
@@ -5352,12 +5331,12 @@ export function AdminPage({
                   {/* Shipping zones editor */}
                   <div className="space-y-3 pt-2 border-t border-white/5">
                     <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono block">SHIPPING ZONE & RATE EDITOR</span>
-                    
+
                     <div className="space-y-3">
                       {storeSettings.shippingZones.map((zone, i) => (
                         <div key={i} className="bg-black/40 border border-white/5 p-3 space-y-2.5">
                           <span className="text-[9.5px] uppercase font-bold text-white tracking-wide block">{zone.zone}</span>
-                          
+
                           <div className="grid grid-cols-2 gap-3 font-mono">
                             <div className="flex flex-col gap-1">
                               <label className="text-[7px] uppercase tracking-widest text-white/40 font-bold">Base Rate ($)</label>
@@ -5365,7 +5344,7 @@ export function AdminPage({
                                 type="number"
                                 value={zone.rate}
                                 onChange={(e) => {
-                                  const updatedZones = storeSettings.shippingZones.map((z, idx) => 
+                                  const updatedZones = storeSettings.shippingZones.map((z, idx) =>
                                     idx === i ? { ...z, rate: Number(e.target.value) } : z
                                   );
                                   onUpdateStoreSettings({ ...storeSettings, shippingZones: updatedZones });
@@ -5373,14 +5352,14 @@ export function AdminPage({
                                 className="bg-black border border-white/10 focus:border-white focus:outline-none p-1.5 text-[10px] text-white"
                               />
                             </div>
-                            
+
                             <div className="flex flex-col gap-1">
                               <label className="text-[7px] uppercase tracking-widest text-white/40 font-bold">Free Threshold ($)</label>
                               <input
                                 type="number"
                                 value={zone.freeAbove}
                                 onChange={(e) => {
-                                  const updatedZones = storeSettings.shippingZones.map((z, idx) => 
+                                  const updatedZones = storeSettings.shippingZones.map((z, idx) =>
                                     idx === i ? { ...z, freeAbove: Number(e.target.value) } : z
                                   );
                                   onUpdateStoreSettings({ ...storeSettings, shippingZones: updatedZones });
@@ -5397,7 +5376,7 @@ export function AdminPage({
                   {/* Analytics & Tracking settings */}
                   <div className="space-y-4 pt-4 border-t border-white/5">
                     <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono block">ANALYTICS & CONVERSION ENGINE</span>
-                    
+
                     {/* Google Analytics 4 */}
                     <div className="space-y-2 p-3 bg-black/40 border border-white/5">
                       <div className="flex justify-between items-center">
@@ -5405,11 +5384,10 @@ export function AdminPage({
                         <button
                           type="button"
                           onClick={() => setEnableGa4(!enableGa4)}
-                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${
-                            enableGa4 
-                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${enableGa4
+                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                               : 'bg-zinc-950 text-white/35 border-zinc-800'
-                          }`}
+                            }`}
                         >
                           {enableGa4 ? 'ACTIVE' : 'MUTED'}
                         </button>
@@ -5433,11 +5411,10 @@ export function AdminPage({
                         <button
                           type="button"
                           onClick={() => setEnableMetaPixel(!enableMetaPixel)}
-                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${
-                            enableMetaPixel 
-                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${enableMetaPixel
+                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                               : 'bg-zinc-950 text-white/35 border-zinc-800'
-                          }`}
+                            }`}
                         >
                           {enableMetaPixel ? 'ACTIVE' : 'MUTED'}
                         </button>
@@ -5461,11 +5438,10 @@ export function AdminPage({
                         <button
                           type="button"
                           onClick={() => setEnableGoogleAds(!enableGoogleAds)}
-                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${
-                            enableGoogleAds 
-                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${enableGoogleAds
+                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                               : 'bg-zinc-950 text-white/35 border-zinc-800'
-                          }`}
+                            }`}
                         >
                           {enableGoogleAds ? 'ACTIVE' : 'MUTED'}
                         </button>
@@ -5489,11 +5465,10 @@ export function AdminPage({
                         <button
                           type="button"
                           onClick={() => setEnableClarity(!enableClarity)}
-                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${
-                            enableClarity 
-                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${enableClarity
+                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                               : 'bg-zinc-950 text-white/35 border-zinc-800'
-                          }`}
+                            }`}
                         >
                           {enableClarity ? 'ACTIVE' : 'MUTED'}
                         </button>
@@ -5517,11 +5492,10 @@ export function AdminPage({
                         <button
                           type="button"
                           onClick={() => setEnableCapi(!enableCapi)}
-                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${
-                            enableCapi 
-                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                          className={`px-3 py-1 text-[8px] font-extrabold uppercase border transition-colors ${enableCapi
+                              ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                               : 'bg-zinc-950 text-white/35 border-zinc-800'
-                          }`}
+                            }`}
                         >
                           {enableCapi ? 'ACTIVE' : 'MUTED'}
                         </button>
@@ -5576,11 +5550,10 @@ export function AdminPage({
                                 <span className="text-[9.5px] uppercase font-bold text-white tracking-wide block">{c.label}</span>
                                 <span className="text-[7.5px] text-white/40 uppercase font-mono mt-0.5 block">{c.desc}</span>
                               </div>
-                              <span className={`px-2 py-0.5 text-[8px] font-extrabold uppercase border ${
-                                c.active 
-                                  ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60' 
+                              <span className={`px-2 py-0.5 text-[8px] font-extrabold uppercase border ${c.active
+                                  ? 'bg-emerald-950/30 text-emerald-400 border-emerald-900/60'
                                   : 'bg-red-950/30 text-red-400 border-red-900/60'
-                              }`}>
+                                }`}>
                                 {c.active ? 'SECURED' : 'UNVERIFIED'}
                               </span>
                             </div>
@@ -5726,11 +5699,10 @@ export function AdminPage({
                     <button
                       key={cat}
                       onClick={() => setLogCategoryFilter(cat)}
-                      className={`px-2 py-1 text-[8px] uppercase tracking-wider font-extrabold border transition-all ${
-                        logCategoryFilter === cat
+                      className={`px-2 py-1 text-[8px] uppercase tracking-wider font-extrabold border transition-all ${logCategoryFilter === cat
                           ? 'bg-white text-black border-white'
                           : 'bg-black/40 text-white/40 border-white/5 hover:text-white hover:border-white/20'
-                      }`}
+                        }`}
                     >
                       {cat}
                     </button>
@@ -5743,12 +5715,12 @@ export function AdminPage({
                     .filter(log => logCategoryFilter === 'all' || log.category === logCategoryFilter)
                     .slice(0, 100) // Capping to 100 newest items
                     .map((log) => {
-                      const colorClass = 
+                      const colorClass =
                         log.category === 'order' ? 'text-emerald-400' :
-                        log.category === 'campaign' ? 'text-amber-500' :
-                        log.category === 'product' ? 'text-blue-400' :
-                        log.category === 'customer' ? 'text-purple-400' :
-                        log.category === 'settings' ? 'text-cyan-400' : 'text-white/40';
+                          log.category === 'campaign' ? 'text-amber-500' :
+                            log.category === 'product' ? 'text-blue-400' :
+                              log.category === 'customer' ? 'text-purple-400' :
+                                log.category === 'settings' ? 'text-cyan-400' : 'text-white/40';
 
                       return (
                         <div key={log.id} className="leading-relaxed border-b border-white/[0.02] pb-2">
@@ -6082,9 +6054,8 @@ export function AdminPage({
                       <button
                         key={f}
                         onClick={() => setSupportFilter(f)}
-                        className={`py-3 border-r border-white/5 last:border-r-0 transition-colors ${
-                          supportFilter === f ? 'bg-[#f4f4f0] text-black' : 'text-white/40 hover:text-white'
-                        }`}
+                        className={`py-3 border-r border-white/5 last:border-r-0 transition-colors ${supportFilter === f ? 'bg-[#f4f4f0] text-black' : 'text-white/40 hover:text-white'
+                          }`}
                       >
                         {f}
                       </button>
@@ -6108,19 +6079,17 @@ export function AdminPage({
                           <div
                             key={conv.id}
                             onClick={() => setSelectedConversationId(conv.id)}
-                            className={`p-4 cursor-pointer text-left transition-colors relative ${
-                              isSelected ? 'bg-white/[0.04]' : 'hover:bg-white/[0.01]'
-                            }`}
+                            className={`p-4 cursor-pointer text-left transition-colors relative ${isSelected ? 'bg-white/[0.04]' : 'hover:bg-white/[0.01]'
+                              }`}
                           >
                             <div className="flex justify-between items-start gap-2 mb-1">
                               <span className="text-[11px] font-bold text-white uppercase truncate flex-1">
                                 {displayName}
                               </span>
-                              <span className={`text-[7px] font-extrabold uppercase font-mono px-1.5 py-0.5 border ${
-                                conv.status === 'active' ? 'bg-amber-950/20 text-amber-400 border-amber-900/60' :
-                                conv.status === 'resolved' ? 'bg-emerald-950/20 text-emerald-400 border-emerald-900/60' :
-                                'bg-zinc-800 text-white/50 border-zinc-700'
-                              }`}>
+                              <span className={`text-[7px] font-extrabold uppercase font-mono px-1.5 py-0.5 border ${conv.status === 'active' ? 'bg-amber-950/20 text-amber-400 border-amber-900/60' :
+                                  conv.status === 'resolved' ? 'bg-emerald-950/20 text-emerald-400 border-emerald-900/60' :
+                                    'bg-zinc-800 text-white/50 border-zinc-700'
+                                }`}>
                                 {conv.status}
                               </span>
                             </div>
@@ -6192,11 +6161,10 @@ export function AdminPage({
                             return (
                               <div
                                 key={msg.id || index}
-                                className={`max-w-[80%] flex flex-col p-3 border ${
-                                  isAdmin
+                                className={`max-w-[80%] flex flex-col p-3 border ${isAdmin
                                     ? 'self-end bg-[#1a1a1c] border-white/10 text-white text-right'
                                     : 'self-start bg-[#0d0d0e] border-white/5 text-white/80 text-left'
-                                }`}
+                                  }`}
                               >
                                 <span className="text-[10px] leading-relaxed break-words whitespace-pre-wrap">{msg.message_text}</span>
                                 <span className="text-[7px] text-white/30 font-mono mt-1.5 self-end">
@@ -6308,12 +6276,11 @@ export function AdminPage({
                                     <span className="text-white/40">{o.createdAt}</span>
                                   </div>
                                   <div className="flex justify-between items-center text-[9px]">
-                                    <span className={`px-1.5 py-0.2 border text-[7.5px] font-bold uppercase ${
-                                      o.status === 'delivered' ? 'border-emerald-900/60 bg-emerald-950/20 text-emerald-400' :
-                                      o.status === 'shipped' ? 'border-blue-900/60 bg-blue-950/20 text-blue-400' :
-                                      o.status === 'cancelled' ? 'border-red-900/60 bg-red-950/20 text-red-400' :
-                                      'border-amber-900/60 bg-amber-950/20 text-amber-400'
-                                    }`}>
+                                    <span className={`px-1.5 py-0.2 border text-[7.5px] font-bold uppercase ${o.status === 'delivered' ? 'border-emerald-900/60 bg-emerald-950/20 text-emerald-400' :
+                                        o.status === 'shipped' ? 'border-blue-900/60 bg-blue-950/20 text-blue-400' :
+                                          o.status === 'cancelled' ? 'border-red-900/60 bg-red-950/20 text-red-400' :
+                                            'border-amber-900/60 bg-amber-950/20 text-amber-400'
+                                      }`}>
                                       {o.status}
                                     </span>
                                     <span className="font-extrabold text-white">${o.total}</span>
@@ -6516,7 +6483,7 @@ export function AdminPage({
 
         {isDrawerOpen && (
           <div className="fixed inset-0 z-50 flex flex-col md:flex-row bg-[#0a0a0a]/95 backdrop-blur-md overflow-hidden font-['Outfit'] select-none">
-            
+
             {/* Real-time storefront preview pane (Left 50%) */}
             <div className="w-full md:w-1/2 bg-[#070708] border-b md:border-b-0 md:border-r border-white/10 p-6 sm:p-12 flex flex-col justify-center items-center overflow-y-auto relative h-[50vh] md:h-full">
               {/* Telemetry Indicator tag */}
@@ -6524,7 +6491,7 @@ export function AdminPage({
                 <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
                 <span>Storefront Visual Simulator active</span>
               </div>
-              
+
               <div className="w-full max-w-[340px] aspect-[4/5] bg-[#121212] border border-white/10 relative group shadow-2xl flex flex-col justify-between p-6">
                 {/* Visual Card Content inside storefront card */}
                 {/* Primary or alt image depending on mouse position */}
@@ -6612,7 +6579,7 @@ export function AdminPage({
 
             {/* Smart product builder Pane (Right 50%) */}
             <div className="w-full md:w-1/2 p-6 sm:p-12 overflow-y-auto space-y-8 flex flex-col justify-between h-[50vh] md:h-full bg-[#0a0a0a]">
-              
+
               {/* Studio Header */}
               <div className="flex justify-between items-center pb-4 border-b border-white/10">
                 <div>
@@ -6637,7 +6604,7 @@ export function AdminPage({
                 <span className="text-[8px] uppercase tracking-widest text-white/45 font-bold font-mono block">
                   FAST BLUEPRINT TEMPLATE PRESETS (LOAD WITH 1 CLICK)
                 </span>
-                
+
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
@@ -6776,7 +6743,7 @@ export function AdminPage({
                 {/* SCARCITY CONTROL DECK */}
                 <div className="border border-white/10 p-4 space-y-4 bg-black/40">
                   <span className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono block">SCARCITY & INVENTORY CALIBRATION</span>
-                  
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {/* Stock level */}
                     <div className="flex flex-col gap-2">
@@ -6919,7 +6886,7 @@ export function AdminPage({
                   {/* ADDITIONAL IMAGES */}
                   <div className="space-y-3 pt-2">
                     <span className="text-[8px] uppercase tracking-[0.2em] text-white/40 font-bold font-mono block">ADDITIONAL SLIDESHOW IMAGES ({formAdditionalImages.length})</span>
-                    
+
                     <div className="space-y-2">
                       {formAdditionalImages.map((imgUrl, idx) => (
                         <div key={idx} className="flex gap-2 items-center">
@@ -7024,22 +6991,22 @@ export function AdminPage({
                   <span className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono block">
                     COLORWAYS SWATCH GRID ({formColors.length})
                   </span>
-                  
+
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pb-2 border-b border-white/5">
                     {formColors.map((col, i) => (
-                      <div 
+                      <div
                         key={i}
                         className="flex items-center justify-between bg-black/70 border border-white/10 px-2 py-1.5 text-[8.5px] uppercase font-mono"
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span 
-                            className="w-2.5 h-2.5 border border-white/35 rounded-full flex-shrink-0" 
-                            style={{ backgroundColor: col.hex }} 
+                          <span
+                            className="w-2.5 h-2.5 border border-white/35 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: col.hex }}
                           />
                           <span className="text-white/80 tracking-wider truncate">{col.name}</span>
                         </div>
-                        <button 
-                          type="button" 
+                        <button
+                          type="button"
                           onClick={() => handleRemoveColor(i)}
                           className="text-red-500 hover:text-red-400 font-bold text-[9px] pl-1.5 focus:outline-none"
                         >
@@ -7319,7 +7286,7 @@ export function AdminPage({
       <AnimatePresence>
         {deleteTargetId !== null && (
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-            
+
             {/* BACKDROP */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -7336,7 +7303,7 @@ export function AdminPage({
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               className="relative w-full max-w-md bg-[#0a0a0a] border border-red-900/60 p-6 sm:p-8 text-[#fcf9f8] z-10 overflow-hidden shadow-2xl"
             >
-              <h3 
+              <h3
                 className="text-2xl uppercase tracking-widest font-extrabold text-red-500 mb-4"
                 style={{ fontFamily: "'Anton', sans-serif" }}
               >
@@ -7369,13 +7336,13 @@ export function AdminPage({
       {/* simulated secure smtp mail dispatcher terminal overlay */}
       <AnimatePresence>
         {dispatchingSessionId && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center z-50 p-4 font-['Outfit'] select-none"
           >
-            <motion.div 
+            <motion.div
               initial={{ scale: 0.95, y: 15 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 15 }}
@@ -7387,7 +7354,7 @@ export function AdminPage({
                   <span className="text-xs uppercase tracking-[0.25em] font-extrabold font-mono text-white">// TRANSACTIONAL MAIL RELAY ROUTER</span>
                 </div>
                 {(!isSendingMail) && (
-                  <button 
+                  <button
                     onClick={() => setDispatchingSessionId(null)}
                     className="p-1 hover:opacity-75 transition-opacity"
                   >
@@ -7511,11 +7478,10 @@ export function AdminPage({
                             onClick={() => {
                               handleSwitchPreset(preset.id as any, preset.aspect);
                             }}
-                            className={`py-2 px-3 border text-left text-[8.5px] uppercase font-mono tracking-wider font-extrabold transition-all ${
-                              cropDevicePreset === preset.id
+                            className={`py-2 px-3 border text-left text-[8.5px] uppercase font-mono tracking-wider font-extrabold transition-all ${cropDevicePreset === preset.id
                                 ? 'bg-white text-black border-white'
                                 : 'bg-black/40 text-white/40 border-white/5 hover:text-white hover:border-white/20'
-                            }`}
+                              }`}
                           >
                             {preset.label}
                           </button>
@@ -7579,13 +7545,13 @@ export function AdminPage({
                           const currentImages = storeSettings.storefrontImages || {};
 
                           let finalImageUrl = croppedImageBase64;
-                          
+
                           // Try uploading to Supabase Storage CDN bucket 'media'
                           try {
                             const blob = dataURLtoBlob(croppedImageBase64);
                             const fileExt = 'webp';
                             const filePath = `storefront/${cropTargetKey}-${Date.now()}.${fileExt}`;
-                            
+
                             const { data: uploadData, error: uploadError } = await supabase.storage
                               .from('media')
                               .upload(filePath, blob, {
@@ -7602,7 +7568,7 @@ export function AdminPage({
                               const { data: urlData } = supabase.storage
                                 .from('media')
                                 .getPublicUrl(filePath);
-                              
+
                               if (urlData?.publicUrl) {
                                 finalImageUrl = urlData.publicUrl;
                                 console.log('Supabase Storage CDN upload successful:', finalImageUrl);
@@ -7621,7 +7587,7 @@ export function AdminPage({
                           } else {
                             const updatedImages = { ...currentImages, [cropTargetKey]: finalImageUrl };
                             onUpdateStoreSettings({ ...storeSettings, storefrontImages: updatedImages });
-                            
+
                             // Auto persist to local storage for quick confirmation
                             localStorage.setItem('tca_store_settings', JSON.stringify({ ...storeSettings, storefrontImages: updatedImages }));
 
@@ -7678,7 +7644,7 @@ export function AdminPage({
               exit={{ opacity: 0, scale: 0.95 }}
               className="bg-[#0c0c0d] border border-white/15 max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl relative text-left"
             >
-              <button 
+              <button
                 onClick={() => setWholesaleApprovalTarget(null)}
                 className="absolute top-4 right-4 p-1 hover:opacity-75 transition-opacity border border-white/10"
               >
@@ -7697,8 +7663,8 @@ export function AdminPage({
                 <div className="flex flex-col gap-2">
                   <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono">WHOLESALE DISCOUNT (%)</label>
                   <div className="flex gap-4 items-center">
-                    <input 
-                      type="range" 
+                    <input
+                      type="range"
                       min="0"
                       max="80"
                       step="5"
@@ -7706,7 +7672,7 @@ export function AdminPage({
                       onChange={(e) => setWholesaleApprovalDiscount(parseInt(e.target.value))}
                       className="flex-1 bg-zinc-800 accent-white h-1 cursor-pointer focus:outline-none"
                     />
-                    <input 
+                    <input
                       type="number"
                       min="0"
                       max="80"
@@ -7748,9 +7714,9 @@ export function AdminPage({
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-white/80">TCA SYSTEM TELEMETRY</span>
           </div>
           <div className="flex items-center gap-2">
-            <button 
+            <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); setLogs([]); }} 
+              onClick={(e) => { e.stopPropagation(); setLogs([]); }}
               className="text-[9px] text-zinc-500 hover:text-white transition-colors uppercase font-bold"
             >
               [CLEAR]
@@ -7760,7 +7726,7 @@ export function AdminPage({
             </span>
           </div>
         </div>
-        
+
         {/* Console Log Stream */}
         {!isConsoleCollapsed && (
           <div className="h-64 overflow-y-auto p-3 space-y-2 text-[9px] leading-relaxed scrollbar-thin scrollbar-track-transparent scrollbar-thumb-zinc-800">

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Lock, Key, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Lock, ArrowRight, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Customer } from '../types';
 import { supabase } from '../lib/supabase';
@@ -54,9 +54,9 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
     const configuredMasterKey = typeof window !== 'undefined' ? (localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!') : 'TCA-OWNER-2026!';
     const passUpper = password.toUpperCase();
     const passLower = password.toLowerCase();
-    const isMasterPasskey = 
-      password === configuredMasterKey || 
-      passUpper === 'TCA-OWNER-2026!' || 
+    const isMasterPasskey =
+      password === configuredMasterKey ||
+      passUpper === 'TCA-OWNER-2026!' ||
       passLower === 'admin123' ||
       passLower === 'admin';
 

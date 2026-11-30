@@ -7,6 +7,7 @@ A full-stack luxury garment manufacturing and wholesale blanks e-commerce platfo
 ## Key Features
 
 ### Public Storefront
+
 - **Editorial Product Showcase**: Cinematic hero, campaign culture sections, manifesto, manufacturing pipeline, and buying guide.
 - **Interactive Catalog & Outfit Builder**: Filterable blanks catalog, detailed product pages with sizing guides, wishlist drawer, and multi-item outfit builder.
 - **Cart, Checkout & Wholesale**: Persistent cart, wholesale tier pricing/discounts, Stripe-ready checkout flow, and order receipt generation (`jspdf` / `jspdf-autotable`).
@@ -14,6 +15,7 @@ A full-stack luxury garment manufacturing and wholesale blanks e-commerce platfo
 - **Image Optimization Proxy**: Built-in `/api/proxy` middleware in `vite.config.ts` (and `api/proxy.js` for serverless) using `sharp` to fetch, resize, and cache external storefront assets as WebP.
 
 ### Owner / Admin Portal (`#owner-portal`)
+
 - **Strict Login Gate**: Protected behind a dual-mode authentication screen — the Admin Panel never opens without logging in first:
   - **WAY 1: Passkey** — Master Owner Passkey authentication (`tca_owner_master_passcode` in `localStorage`, defaulting to `TCA-OWNER-2026!`).
   - **WAY 2: Email + Password** — Admin email & password login with Supabase `profiles.tier === 'admin'` verification.
@@ -37,17 +39,21 @@ A full-stack luxury garment manufacturing and wholesale blanks e-commerce platfo
 ## Getting Started
 
 ### 1. Install Dependencies
+
 ```bash
 npm install
 ```
 
 ### 2. Start Development Server
+
 ```bash
 npm run dev
 ```
+
 By default Vite runs at `http://localhost:5173/` (or `http://localhost:5174/` if `5173` is occupied).
 
 ### 3. Available Scripts
+
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start the Vite development server with the local `/api/proxy` WebP cache |
