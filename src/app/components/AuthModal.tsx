@@ -62,8 +62,6 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
 
     // 0. Direct Owner / Admin Master Verification
     if (isRecognizedAdminEmail && isMasterPasskey) {
-      sessionStorage.setItem('tca_owner_session', 'authenticated');
-      localStorage.setItem('tca_owner_session', 'authenticated');
 
       const adminCustomer: Customer = {
         id: 'admin-master-session',
@@ -187,11 +185,6 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
           wholesaleStatus: profile.wholesale_status || 'none',
           wholesaleDiscount: Number(profile.wholesale_discount || 0),
         };
-
-        if (customer.tier === 'admin') {
-          sessionStorage.setItem('tca_owner_session', 'authenticated');
-          localStorage.setItem('tca_owner_session', 'authenticated');
-        }
 
         onLoginSuccess(customer);
       }

@@ -418,7 +418,7 @@ export function AdminPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
@@ -467,7 +467,6 @@ export function AdminPage({
     if (urlKey && isUrlKeyValid) {
       setIsAdminAuthenticated(true);
       sessionStorage.setItem('tca_owner_session', 'authenticated');
-      localStorage.setItem('tca_owner_session', 'authenticated');
       setAuthLoading(false);
       toast.success('OWNER CLEARANCE VERIFIED VIA SECURE LINK', {
         description: 'Master Passkey authenticated from authorized URL.'
@@ -475,10 +474,10 @@ export function AdminPage({
       return;
     }
 
-    // 1. Check local secure session storage first (instant owner unlock)
-    const hasActiveOwnerSession = 
-      sessionStorage.getItem('tca_owner_session') === 'authenticated' || 
-      localStorage.getItem('tca_owner_session') === 'authenticated';
+    // 1. Strict Login Gate: Only allow active tab sessionStorage (never auto-unlock from localStorage or storefront auth)
+    localStorage.removeItem('tca_owner_session');
+    const hasActiveOwnerSession =
+      sessionStorage.getItem('tca_owner_session') === 'authenticated';
 
     if (hasActiveOwnerSession) {
       setIsAdminAuthenticated(true);
@@ -486,63 +485,8 @@ export function AdminPage({
       return;
     }
 
-    const checkAdminTier = async (userId: string | undefined, userEmail?: string): Promise<boolean> => {
-      if (!userId && !userEmail) return false;
-      const emailLower = (userEmail || '').toLowerCase();
-      if (
-        emailLower === 'teamaccelry@gmail.com' ||
-        emailLower === 'padala.rohit12@gmail.com' ||
-        emailLower === 'admin@tcablanks.com' ||
-        emailLower === 'admin@tcagarmentservices.com'
-      ) {
-        return true;
-      }
-      try {
-        const { data: profile, error } = await supabase
-          .from('profiles')
-          .select('tier, email')
-          .eq('id', userId)
-          .single();
-        if (error) throw error;
-        const profEmail = (profile?.email || '').toLowerCase();
-        return profile?.tier === 'admin' ||
-               profEmail === 'teamaccelry@gmail.com' ||
-               profEmail === 'padala.rohit12@gmail.com' ||
-               profEmail === 'admin@tcablanks.com' ||
-               profEmail === 'admin@tcagarmentservices.com';
-      } catch (err) {
-        console.warn('Failed to verify admin status from database:', err);
-        return false;
-      }
-    };
-
-    // Check active Supabase session on mount
-    supabase.auth.getSession().then(async ({ data: { session } }: any) => {
-      if (session?.user) {
-        const isAdmin = await checkAdminTier(session.user.id, session.user.email);
-        if (isAdmin) {
-          setIsAdminAuthenticated(true);
-          sessionStorage.setItem('tca_owner_session', 'authenticated');
-        }
-      }
-      setAuthLoading(false);
-    }).catch(() => {
-      setAuthLoading(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event: any, session: any) => {
-      if (session?.user) {
-        const isAdmin = await checkAdminTier(session.user.id, session.user.email);
-        if (isAdmin) {
-          setIsAdminAuthenticated(true);
-          sessionStorage.setItem('tca_owner_session', 'authenticated');
-        }
-      }
-    });
-
-    return () => {
-      if (subscription) subscription.unsubscribe();
-    };
+    setIsAdminAuthenticated(false);
+    setAuthLoading(false);
   }, []);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
