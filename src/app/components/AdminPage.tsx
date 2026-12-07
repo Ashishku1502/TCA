@@ -313,9 +313,26 @@ export function AdminPage({
   experiments,
   onUpdateExperiment,
   onUpdateWholesaleStatus,
-  onBroadcastNotification
+  onBroadcastNotification,
+  initialTab,
+  initialConversationId,
+  onDeleteConversation
 }: AdminPageProps) {
-  const [activeTab, setActiveTab] = useState<'analytics' | 'inventory' | 'orders' | 'customers' | 'campaign' | 'leads' | 'settings' | 'support'>('analytics');
+  const resolveInitialTab = (tab?: string): 'analytics' | 'inventory' | 'orders' | 'customers' | 'campaign' | 'leads' | 'settings' | 'support' => {
+    if (tab === 'inbox' || tab === 'support') return 'support';
+    if (tab === 'inventory' || tab === 'orders' || tab === 'customers' || tab === 'campaign' || tab === 'leads' || tab === 'settings' || tab === 'analytics') {
+      return tab;
+    }
+    return 'analytics';
+  };
+
+  const [activeTab, setActiveTab] = useState<'analytics' | 'inventory' | 'orders' | 'customers' | 'campaign' | 'leads' | 'settings' | 'support'>(() => resolveInitialTab(initialTab));
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(resolveInitialTab(initialTab));
+    }
+  }, [initialTab]);
 
   const [logs, setLogs] = useState<string[]>([]);
   const [analyticsLogs, setAnalyticsLogs] = useState<any[]>([]);
@@ -394,15 +411,18 @@ export function AdminPage({
     const originalWarn = console.warn;
 
     console.log = (...args) => {
-      setLogs(prev => [...prev, `[LOG] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}`].slice(-50));
+      const msg = `[LOG] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}`;
+      queueMicrotask(() => setLogs(prev => [...prev, msg].slice(-50)));
       originalLog(...args);
     };
     console.error = (...args) => {
-      setLogs(prev => [...prev, `[ERROR] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}`].slice(-50));
+      const msg = `[ERROR] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}`;
+      queueMicrotask(() => setLogs(prev => [...prev, msg].slice(-50)));
       originalError(...args);
     };
     console.warn = (...args) => {
-      setLogs(prev => [...prev, `[WARN] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}`].slice(-50));
+      const msg = `[WARN] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : a).join(' ')}`;
+      queueMicrotask(() => setLogs(prev => [...prev, msg].slice(-50)));
       originalWarn(...args);
     };
 
@@ -413,176 +433,192 @@ export function AdminPage({
     };
   }, []);
 
-  /* ─────────────────────── OWNER & ADMIN AUTHENTICATION STATES ─────────────────────── */
-  const [loginMethod, setLoginMethod] = useState<'passkey' | 'email'>('passkey');
+  /* ─────────────────────── ADMIN AUTHENTICATION & MFA STATES ─────────────────────── */
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
+  const [adminRole, setAdminRole] = useState<'owner' | 'manager' | 'staff' | null>(null);
+  const [adminEmail, setAdminEmail] = useState<string>('');
+  const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaEnrolled, setMfaEnrolled] = useState(false);
+  const [mfaEnrollQr, setMfaEnrollQr] = useState<string | null>(null);
+  const [mfaEnrollFactorId, setMfaEnrollFactorId] = useState<string | null>(null);
+  const [mfaEnrollCode, setMfaEnrollCode] = useState('');
 
-  /* ─────────────────────── THEME & HARD COLOR MATRIX STATES ─────────────────────── */
-  const [adminTheme, setAdminTheme] = useState<AdminThemeMode>(() => {
-    return (localStorage.getItem('tca_admin_theme') as AdminThemeMode) || 'stealth';
-  });
-  const [highContrastMode, setHighContrastMode] = useState<boolean>(() => {
-    return localStorage.getItem('tca_admin_high_contrast') === 'true';
-  });
-  const [showGridBackdrop, setShowGridBackdrop] = useState<boolean>(() => {
-    return localStorage.getItem('tca_admin_grid_backdrop') !== 'false';
-  });
-  const [isThemeMenuOpen, setIsThemeMenuOpen] = useState(false);
+  /* ─────────────────────── DEFAULT ADMIN PALETTE ─────────────────────── */
+  const highContrastMode = false;
+  const showGridBackdrop = true;
+  const curTheme = ADMIN_THEMES.stealth;
+  const cardSurface = `${curTheme.cardBg} border ${curTheme.accentBorderSubtle}`;
 
-  const curTheme = ADMIN_THEMES[adminTheme] || ADMIN_THEMES.stealth;
+  const resolveAdminRole = (profile: { role?: string | null; tier?: string | null } | null): 'owner' | 'manager' | 'staff' | null => {
+    const r = profile?.role?.toLowerCase();
+    if (r === 'owner' || r === 'manager' || r === 'staff') return r;
+    if (profile?.tier?.toLowerCase() === 'admin') return 'owner';
+    return null;
+  };
 
-  const handleSelectTheme = (mode: AdminThemeMode) => {
-    setAdminTheme(mode);
-    localStorage.setItem('tca_admin_theme', mode);
-    toast.success(`THEME MATRIX SHIFTED: ${ADMIN_THEMES[mode].name.toUpperCase()}`, {
-      description: `Active palette shifted to ${ADMIN_THEMES[mode].tag}`,
-      style: { fontFamily: "'Outfit', sans-serif" }
-    });
-    setIsThemeMenuOpen(false);
+  const verifySessionAndMfa = async (userId: string, userEmail?: string) => {
+    const { data: profile, error: profileError } = await supabase
+      .from('profiles')
+      .select('role, tier, email')
+      .eq('id', userId)
+      .single();
+
+    if (profileError || !profile) {
+      return { authorized: false as const, role: null };
+    }
+
+    const resolvedRole = resolveAdminRole(profile);
+    if (!resolvedRole) {
+      return { authorized: false as const, role: null };
+    }
+
+    setAdminRole(resolvedRole);
+    setAdminEmail(profile.email || userEmail || '');
+
+    // Check Supabase MFA status
+    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: factors } = await supabase.auth.mfa.listFactors();
+    const verifiedTotp = factors?.totp?.find((f: any) => f.status === 'verified');
+    setMfaEnrolled(!!verifiedTotp);
+
+    if (aal && aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2' && verifiedTotp) {
+      setMfaFactorId(verifiedTotp.id);
+      setMfaRequired(true);
+      return { authorized: true as const, needsMfa: true as const, role: resolvedRole };
+    }
+
+    setMfaRequired(false);
+    return { authorized: true as const, needsMfa: false as const, role: resolvedRole };
   };
 
   useEffect(() => {
-    // 0. Auto-verify URL secret passkey or key parameter (1-click owner link)
-    const searchParams = new URLSearchParams(window.location.search);
-    const hash = window.location.hash;
-    const qIndex = hash.indexOf('?');
-    const hashParams = qIndex !== -1 ? new URLSearchParams(hash.substring(qIndex + 1)) : null;
-    const urlKey = searchParams.get('key') || searchParams.get('passkey') || searchParams.get('passcode') ||
-      hashParams?.get('key') || hashParams?.get('passkey') || hashParams?.get('passcode');
-
-    const configuredMasterKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
-    const urlKeyClean = (urlKey || '').trim();
-    const isUrlKeyValid =
-      urlKeyClean === configuredMasterKey ||
-      urlKeyClean.toUpperCase() === 'TCA-OWNER-2026!' ||
-      urlKeyClean.toLowerCase() === 'admin123' ||
-      urlKeyClean.toLowerCase() === 'admin';
-
-    if (urlKey && isUrlKeyValid) {
-      setIsAdminAuthenticated(true);
-      sessionStorage.setItem('tca_owner_session', 'authenticated');
-      setAuthLoading(false);
-      toast.success('OWNER CLEARANCE VERIFIED VIA SECURE LINK', {
-        description: 'Master Passkey authenticated from authorized URL.'
-      });
-      return;
-    }
-
-    // 1. Strict Login Gate: Only allow active tab sessionStorage (never auto-unlock from localStorage or storefront auth)
+    // Clean up legacy insecure passkey / session bypass storage keys
+    localStorage.removeItem('tca_owner_master_passcode');
     localStorage.removeItem('tca_owner_session');
-    const hasActiveOwnerSession =
-      sessionStorage.getItem('tca_owner_session') === 'authenticated';
+    sessionStorage.removeItem('tca_owner_session');
 
-    if (hasActiveOwnerSession) {
-      setIsAdminAuthenticated(true);
-      setAuthLoading(false);
-      return;
-    }
+    let isMounted = true;
+    const checkAuth = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.user) {
+          if (isMounted) {
+            setIsAdminAuthenticated(false);
+            setAuthLoading(false);
+          }
+          return;
+        }
 
-    setIsAdminAuthenticated(false);
-    setAuthLoading(false);
+        const result = await verifySessionAndMfa(session.user.id, session.user.email);
+        if (!isMounted) return;
+
+        if (!result.authorized) {
+          setIsAdminAuthenticated(false);
+          setAuthLoading(false);
+          toast.error('ACCESS DENIED', {
+            description: 'Customer accounts cannot access the Admin Portal.'
+          });
+          onBackToHome();
+          return;
+        }
+
+        if (result.needsMfa) {
+          setIsAdminAuthenticated(false);
+        } else {
+          setIsAdminAuthenticated(true);
+        }
+      } catch (err) {
+        console.error('Admin auth check failed:', err);
+        if (isMounted) setIsAdminAuthenticated(false);
+      } finally {
+        if (isMounted) setAuthLoading(false);
+      }
+    };
+
+    checkAuth();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!password.trim()) {
-      toast.error('AUTHENTICATION ERROR', { description: 'Please enter your owner passkey.' });
+    setAuthError('');
+
+    if (mfaRequired && mfaFactorId) {
+      if (!mfaCode.trim()) {
+        setAuthError('Please enter your 6-digit authenticator code.');
+        return;
+      }
+      setIsAuthenticating(true);
+      try {
+        const { error: mfaError } = await supabase.auth.mfa.challengeAndVerify({
+          factorId: mfaFactorId,
+          code: mfaCode.trim()
+        });
+        if (mfaError) throw mfaError;
+        setMfaRequired(false);
+        setMfaCode('');
+        setIsAdminAuthenticated(true);
+        toast.success('MFA VERIFIED', { description: `Signed in as ${adminEmail} (${adminRole}).` });
+      } catch (err: any) {
+        setAuthError(err.message || 'Invalid MFA verification code.');
+        toast.error('MFA VERIFICATION FAILED', { description: err.message || 'Invalid code.' });
+      } finally {
+        setIsAuthenticating(false);
+      }
       return;
     }
-    setIsAuthenticating(true);
 
-    const enteredPass = password.trim();
-    const enteredPassClean = enteredPass;
-    const enteredPassUpper = enteredPassClean.toUpperCase();
-    const enteredPassLower = enteredPassClean.toLowerCase();
     const enteredEmail = email.trim().toLowerCase();
-    const configuredMasterKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
-    const isMasterKey =
-      enteredPassClean === configuredMasterKey ||
-      enteredPassUpper === 'TCA-OWNER-2026!' ||
-      enteredPassLower === 'admin123' ||
-      enteredPassLower === 'admin';
-
-    const isDesignatedAdminEmail =
-      enteredEmail === 'teamaccelry@gmail.com' ||
-      enteredEmail === 'padala.rohit12@gmail.com' ||
-      enteredEmail === 'admin@tcablanks.com' ||
-      enteredEmail === 'admin@tcagarmentservices.com' ||
-      enteredEmail === 'admin' ||
-      enteredEmail === 'owner';
-
-    // Direct Owner Master Passkey Verification
-    if (isMasterKey) {
-      setIsAdminAuthenticated(true);
-      sessionStorage.setItem('tca_owner_session', 'authenticated');
-      if (rememberMe) {
-        localStorage.setItem('tca_owner_session', 'authenticated');
-      }
-      toast.success('OWNER CLEARANCE VERIFIED', {
-        description: enteredEmail ? `Master Passkey authenticated for ${enteredEmail}. Welcome to the TCA Owner Console.` : 'Master Passkey authenticated. Welcome to the TCA Owner Console.'
-      });
-      setIsAuthenticating(false);
+    const enteredPass = password;
+    if (!enteredEmail || !enteredPass) {
+      setAuthError('Email and password are required.');
       return;
     }
 
-    // Direct fallback for designated admin email with standard admin credentials
-    if (isDesignatedAdminEmail && (enteredPassLower === 'admin' || enteredPassLower === 'password' || enteredPassClean === '123456')) {
-      setIsAdminAuthenticated(true);
-      sessionStorage.setItem('tca_owner_session', 'authenticated');
-      if (rememberMe) {
-        localStorage.setItem('tca_owner_session', 'authenticated');
-      }
-      toast.success('ADMIN CLEARANCE VERIFIED', {
-        description: `Administrator session established for ${enteredEmail}.`
-      });
-      setIsAuthenticating(false);
-      return;
-    }
-
-    // Secondary: Supabase Auth Verification
+    setIsAuthenticating(true);
     try {
-      const authEmail = enteredEmail || 'teamaccelry@gmail.com';
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: authEmail,
+        email: enteredEmail,
         password: enteredPass
       });
-      if (error) {
-        throw error;
+      if (error || !data.user) {
+        throw new Error(error?.message || 'Invalid email or password.');
       }
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('tier')
-        .eq('id', data.user?.id)
-        .single();
-
-      const isKnownAdmin = profile?.tier === 'admin' ||
-        authEmail === 'teamaccelry@gmail.com' ||
-        authEmail === 'padala.rohit12@gmail.com' ||
-        authEmail === 'admin@tcablanks.com' ||
-        authEmail === 'admin@tcagarmentservices.com';
-
-      if (isKnownAdmin) {
-        setIsAdminAuthenticated(true);
-        sessionStorage.setItem('tca_owner_session', 'authenticated');
-        if (rememberMe) {
-          localStorage.setItem('tca_owner_session', 'authenticated');
-        }
-        toast.success('ACCESS GRANTED', { description: `Administrator session established for ${data.user?.email || authEmail}.` });
-      } else {
+      const result = await verifySessionAndMfa(data.user.id, data.user.email);
+      if (!result.authorized) {
         await supabase.auth.signOut();
-        toast.error('ACCESS RESTRICTED', { description: 'This account does not have owner or administrator privileges.' });
+        toast.error('ACCESS RESTRICTED', {
+          description: 'This account does not have admin privileges. Redirecting to storefront.'
+        });
+        onBackToHome();
+        return;
+      }
+
+      if (result.needsMfa) {
+        toast.info('MFA REQUIRED', { description: 'Enter the 6-digit code from your authenticator app.' });
+      } else {
+        setIsAdminAuthenticated(true);
+        setPassword('');
+        toast.success('ACCESS GRANTED', {
+          description: `Signed in as ${data.user.email} (${result.role}).`
+        });
       }
     } catch (err: any) {
       console.error(err);
-      toast.error('AUTHENTICATION REJECTED', {
-        description: 'Incorrect owner passcode or credentials. Access denied.'
+      setAuthError(err.message || 'Invalid credentials. Access denied.');
+      toast.error('SIGN IN FAILED', {
+        description: err.message || 'Invalid credentials. Access denied.'
       });
     } finally {
       setIsAuthenticating(false);
@@ -590,11 +626,13 @@ export function AdminPage({
   };
 
   const handleLogout = async () => {
-    sessionStorage.removeItem('tca_owner_session');
-    localStorage.removeItem('tca_owner_session');
     await supabase.auth.signOut().catch(() => { });
     setIsAdminAuthenticated(false);
-    toast.info('PORTAL LOCKED', { description: 'Owner session terminated. Dashboard secured.' });
+    setAdminRole(null);
+    setAdminEmail('');
+    setMfaRequired(false);
+    setMfaCode('');
+    toast.info('SIGNED OUT', { description: 'Admin session terminated.' });
   };
 
   /* ─────────────────────── STOREFRONT IMAGE CROPPING STATES ─────────────────────── */
@@ -701,7 +739,26 @@ export function AdminPage({
 
   /* ─────────────────────── DYNAMIC SUPPORT TICKETS & CHAT VARIABLES ─────────────────────── */
   const [conversations, setConversations] = useState<any[]>([]);
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(null);
+  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(initialConversationId || null);
+
+  const pendingOrdersCount = useMemo(
+    () => (orders || []).filter(o => o.status === 'pending' || o.status === 'pending_b2b_approval').length,
+    [orders]
+  );
+  const pendingWholesaleCount = useMemo(
+    () => (customers || []).filter(c => c.wholesaleStatus === 'pending').length,
+    [customers]
+  );
+  const activeTicketsCount = useMemo(
+    () => (conversations || []).filter(c => c.status === 'active').length,
+    [conversations]
+  );
+
+  useEffect(() => {
+    if (initialConversationId) {
+      setSelectedConversationId(initialConversationId);
+    }
+  }, [initialConversationId]);
   const [chatMessages, setChatMessages] = useState<any[]>([]);
   const [replyText, setReplyText] = useState('');
   const [isSendingMessage, setIsSendingMessage] = useState(false);
@@ -814,6 +871,8 @@ export function AdminPage({
           conversation_id: selectedConversationId,
           sender_id: senderId,
           message_text: replyText.trim(),
+          channel: 'web',
+          is_read: true,
           is_from_admin: true
         })
         .select()
@@ -821,8 +880,13 @@ export function AdminPage({
 
       if (error) throw error;
 
+      await supabase
+        .from('conversations')
+        .update({ last_message_at: new Date().toISOString() })
+        .eq('id', selectedConversationId);
+
       if (data) {
-        setChatMessages(prev => [...prev, data]);
+        setChatMessages(prev => (prev.some(m => m.id === data.id) ? prev : [...prev, data]));
         setReplyText('');
         fetchConversations();
       }
@@ -831,6 +895,25 @@ export function AdminPage({
       toast.error('MESSAGE SEND FAILURE', { description: err.message || 'Failed to deliver outbound message reply.' });
     } finally {
       setIsSendingMessage(false);
+    }
+  };
+
+  const handleDeleteTicket = async (convId: string) => {
+    try {
+      if (onDeleteConversation) {
+        await onDeleteConversation(convId);
+      } else {
+        const { error } = await supabase.from('conversations').delete().eq('id', convId);
+        if (error) throw error;
+        toast.success('CONVERSATION PURGED', { description: 'Support ticket deleted from archive.' });
+      }
+      setConversations(prev => prev.filter(c => c.id !== convId));
+      if (selectedConversationId === convId) {
+        setSelectedConversationId(null);
+        setChatMessages([]);
+      }
+    } catch (err: any) {
+      toast.error('DELETE FAILED', { description: err.message || 'Could not remove conversation.' });
     }
   };
 
@@ -851,7 +934,7 @@ export function AdminPage({
   const salesTrendData = useMemo(() => {
     const groups: Record<string, number> = {};
     (orders || []).forEach(o => {
-      if (!o.createdAt) return;
+      if (!o.createdAt || o.status === 'cancelled') return;
       let formattedDate = o.createdAt;
       try {
         const d = new Date(o.createdAt);
@@ -1537,15 +1620,19 @@ export function AdminPage({
   // Activity Log local states
   const [logCategoryFilter, setLogCategoryFilter] = useState<'all' | ActivityLogEntry['category']>('all');
 
-  // Computed total order revenue
-  const totalRevenue = useMemo(() => {
-    return (orders || []).reduce((sum, o) => sum + (o.total || 0), 0);
+  // Computed total net order revenue (excluding cancelled orders)
+  const activeOrders = useMemo(() => {
+    return (orders || []).filter(o => o.status !== 'cancelled');
   }, [orders]);
 
+  const totalRevenue = useMemo(() => {
+    return activeOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+  }, [activeOrders]);
+
   const averageOrderValue = useMemo(() => {
-    if (!orders || orders.length === 0) return 0;
-    return totalRevenue / orders.length;
-  }, [orders, totalRevenue]);
+    if (activeOrders.length === 0) return 0;
+    return totalRevenue / activeOrders.length;
+  }, [activeOrders, totalRevenue]);
 
   const averageLtv = useMemo(() => {
     if (!customers || customers.length === 0) return 0;
@@ -1849,6 +1936,39 @@ export function AdminPage({
     });
   };
 
+  // Export orders to CSV
+  const handleExportOrdersCSV = () => {
+    if (!filteredOrders || filteredOrders.length === 0) {
+      toast.error('NO ORDERS TO EXPORT', { description: 'Current order filter returned zero records.' });
+      return;
+    }
+
+    const headers = ['Order ID', 'Date', 'Customer Name', 'Customer Email', 'Items Count', 'Total (USD)', 'Status', 'Tracking Number'];
+    const rows = filteredOrders.map(o => [
+      `"${o.id.replace(/"/g, '""')}"`,
+      `"${(o.createdAt || '').replace(/"/g, '""')}"`,
+      `"${(o.customerName || '').replace(/"/g, '""')}"`,
+      `"${(o.customerEmail || '').replace(/"/g, '""')}"`,
+      `"${o.items.reduce((sum, item) => sum + item.qty, 0)}"`,
+      `"${o.total}"`,
+      `"${o.status}"`,
+      `"${(o.trackingNumber || '').replace(/"/g, '""')}"`
+    ]);
+
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `TCA_ORDERS_LOG_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast.success('ORDERS CSV EXPORTED', {
+      description: `Exported ${filteredOrders.length} order records to CSV.`
+    });
+  };
+
   // Quick stock adjuster (+/-)
   const handleQuickStockAdjust = async (product: CatalogProduct, delta: number) => {
     try {
@@ -1915,258 +2035,136 @@ export function AdminPage({
           transition={{ type: 'spring', damping: 26, stiffness: 200 }}
           className={`w-full max-w-md ${curTheme.cardBg}/95 backdrop-blur-xl border ${curTheme.accentBorderSubtle} p-7 sm:p-9 shadow-2xl relative z-10 space-y-7`}
         >
-          {/* Theme Palette Bar Top Right */}
-          <div className="flex items-center justify-between pb-3 border-b border-white/10 font-mono text-[8px] text-white/40 uppercase">
-            <span className="flex items-center gap-1.5 font-bold tracking-widest text-white/50">
-              <Palette className={`w-3 h-3 ${curTheme.accentText}`} /> THEME: {curTheme.name}
-            </span>
-            <div className="flex items-center gap-1">
-              {Object.values(ADMIN_THEMES).map((th) => (
-                <button
-                  key={th.id}
-                  type="button"
-                  onClick={() => handleSelectTheme(th.id)}
-                  title={`Switch to ${th.name}`}
-                  className={`w-3 h-3 rounded-full border transition-all cursor-pointer ${adminTheme === th.id ? 'border-white scale-125' : 'border-white/20 opacity-60 hover:opacity-100'}`}
-                  style={{ backgroundColor: th.dotColor }}
-                />
-              ))}
-            </div>
-          </div>
-
           {/* Header */}
-          <div className="space-y-3 text-center">
-            <div className="relative inline-block mx-auto mb-1">
-              <div className={`w-14 h-14 border ${curTheme.accentBorder} bg-white/[0.04] flex items-center justify-center rounded-none relative`}>
-                <Lock className={`w-6 h-6 ${curTheme.accentText}`} />
-                <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full animate-ping" />
-                <div className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full" />
-              </div>
+          <div className="space-y-2.5 text-center">
+            <div className={`w-12 h-12 mx-auto border ${curTheme.accentBorder} bg-white/[0.04] flex items-center justify-center relative`}>
+              <Lock className={`w-5 h-5 ${curTheme.accentText}`} />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full" />
             </div>
 
-            <div className={`inline-flex items-center gap-2 px-2.5 py-1 ${curTheme.badgeBg} ${curTheme.badgeText} text-[8.5px] uppercase font-mono tracking-widest border`}>
-              <ShieldCheck className="w-3 h-3" />
-              <span>OWNER GATE // {curTheme.tag}</span>
-            </div>
-
-            <h2 className="text-xl sm:text-2xl uppercase font-extrabold tracking-[0.2em] text-white">
-              TCA OWNER PORTAL
+            <h2 className="text-xl sm:text-2xl font-bold tracking-wide text-white">
+              Admin Portal
             </h2>
-            <p className="text-[9.5px] text-white/45 uppercase tracking-[0.18em] font-mono leading-relaxed">
-              ENTER MASTER PASSKEY TO DECRYPT ADMINISTRATIVE CONSOLE
+            <p className="text-xs text-white/50 leading-relaxed">
+              {mfaRequired
+                ? 'Enter the 6-digit verification code from your authenticator app.'
+                : 'Sign in with your authorized admin account.'}
             </p>
           </div>
 
-          {/* 2-Way Login Method Switcher */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-black/60 border border-white/10 font-mono text-[9px] uppercase tracking-wider">
-            <button
-              type="button"
-              onClick={() => { setLoginMethod('passkey'); setShowPassword(false); }}
-              className={`py-2 px-2.5 flex items-center justify-center gap-1.5 font-bold transition-all cursor-pointer ${loginMethod === 'passkey' ? `${curTheme.badgeBg} ${curTheme.badgeText} border border-white/20 shadow` : 'text-white/40 hover:text-white'}`}
-            >
-              <Key className="w-3 h-3" />
-              <span>WAY 1: PASSKEY</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setLoginMethod('email'); setShowPassword(false); }}
-              className={`py-2 px-2.5 flex items-center justify-center gap-1.5 font-bold transition-all cursor-pointer ${loginMethod === 'email' ? `${curTheme.badgeBg} ${curTheme.badgeText} border border-white/20 shadow` : 'text-white/40 hover:text-white'}`}
-            >
-              <Mail className="w-3 h-3" />
-              <span>WAY 2: EMAIL + PASS</span>
-            </button>
-          </div>
-
           {/* Form */}
-          <form onSubmit={handleLoginSubmit} className="space-y-5">
-            <div className="space-y-4">
-              {/* WAY 2: Admin Email Input (Shown when Email method selected) */}
-              {loginMethod === 'email' && (
-                <div className="flex flex-col gap-1.5 animate-fadeIn">
-                  <div className="flex justify-between items-center">
-                    <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                      ADMIN / OWNER EMAIL IDENTIFIER
-                    </label>
-                    <span className="text-[7.5px] font-mono text-emerald-400/80">AUTHORIZED</span>
-                  </div>
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            {mfaRequired ? (
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-medium text-white/60">
+                  Authenticator Code (MFA)
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoFocus
+                  required
+                  maxLength={6}
+                  value={mfaCode}
+                  onChange={(e) => {
+                    setMfaCode(e.target.value.replace(/\D/g, ''));
+                    if (authError) setAuthError('');
+                  }}
+                  placeholder="000000"
+                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-center text-lg tracking-[0.4em] font-mono text-white w-full transition-colors placeholder:text-white/25"
+                />
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-medium text-white/60">
+                    Admin Email
+                  </label>
                   <input
                     type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="teamaccelry@gmail.com"
-                    className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-wider text-white font-mono w-full transition-all"
-                  />
-                  <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                    <span className="text-[7.5px] font-mono text-white/40 uppercase">Quick-fill:</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('teamaccelry@gmail.com');
-                        toast.info('Email Populated', { description: 'teamaccelry@gmail.com set as admin identifier.' });
-                      }}
-                      className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
-                    >
-                      teamaccelry@gmail.com
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmail('padala.rohit12@gmail.com');
-                        toast.info('Email Populated', { description: 'padala.rohit12@gmail.com set as admin identifier.' });
-                      }}
-                      className="text-[7.5px] font-mono text-white/60 hover:text-emerald-400 bg-white/5 hover:bg-white/10 px-1.5 py-0.5 border border-white/10 cursor-pointer transition-colors"
-                    >
-                      padala.rohit12@gmail.com
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Password / Passkey Field with Show/Hide toggle */}
-              <div className="flex flex-col gap-1.5">
-                <div className="flex justify-between items-center">
-                  <label className="text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                    {loginMethod === 'passkey' ? 'MASTER OWNER PASSKEY (WAY 1)' : 'ADMIN PASSWORD / PASSKEY (WAY 2)'}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="text-[8.5px] text-white/60 hover:text-white uppercase font-mono tracking-wider flex items-center gap-1 transition-colors px-1.5 py-0.5 bg-white/5 hover:bg-white/10 border border-white/10 cursor-pointer"
-                  >
-                    {showPassword ? <EyeOff className="w-3 h-3 text-emerald-400" /> : <Eye className="w-3 h-3 text-white/50" />}
-                    <span className={showPassword ? 'text-emerald-400 font-bold' : ''}>{showPassword ? 'HIDE' : 'SHOW'}</span>
-                  </button>
-                </div>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
+                    autoFocus
                     required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={loginMethod === 'passkey' ? 'Enter TCA-OWNER-2026! or admin123...' : 'Enter Admin Password or TCA-OWNER-2026!...'}
-                    className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-xs tracking-widest text-white font-mono w-full transition-all pr-10"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (authError) setAuthError('');
+                    }}
+                    placeholder="you@tcagarmentservices.com"
+                    className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-sm text-white w-full transition-colors placeholder:text-white/25"
                   />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 text-white/30 pointer-events-none">
-                    <Key className="w-4 h-4" />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-medium text-white/60">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (authError) setAuthError('');
+                      }}
+                      placeholder="Enter your password"
+                      className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 pr-11 text-sm text-white w-full transition-colors placeholder:text-white/25"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors p-1 cursor-pointer"
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
                 </div>
               </div>
+            )}
 
-              {/* Remember Session Option & Quick Fill */}
-              <div className="flex items-center justify-between text-[9px] font-mono uppercase text-white/50 pt-1 flex-wrap gap-2">
-                <label className="flex items-center gap-2 cursor-pointer select-none hover:text-white/80 transition-colors">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="accent-white cursor-pointer w-3.5 h-3.5 rounded-none"
-                  />
-                  <span>REMEMBER ON THIS DEVICE</span>
-                </label>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPassword('TCA-OWNER-2026!');
-                      toast.info('Passkey Auto-Filled', { description: 'Master passkey TCA-OWNER-2026! populated.' });
-                    }}
-                    className="text-white/40 hover:text-emerald-400 transition-colors underline cursor-pointer text-[8px]"
-                  >
-                    FILL PASSKEY
-                  </button>
-                  {loginMethod === 'email' && (
-                    <>
-                      <span className="text-white/20">|</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEmail('teamaccelry@gmail.com');
-                          setPassword('TCA-OWNER-2026!');
-                          toast.success('FULL ADMIN CREDENTIALS FILLED', { description: 'Email: teamaccelry@gmail.com, Pass: TCA-OWNER-2026!' });
-                        }}
-                        className="text-emerald-400/80 hover:text-emerald-300 font-bold transition-colors underline cursor-pointer text-[8px]"
-                      >
-                        FILL BOTH
-                      </button>
-                    </>
-                  )}
-                </div>
+            {authError && (
+              <div className="flex items-center gap-2 text-xs text-red-400 bg-red-950/30 border border-red-500/30 px-3 py-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{authError}</span>
               </div>
-            </div>
+            )}
 
-            {/* Login button */}
             <button
               type="submit"
               disabled={isAuthenticating}
-              className={`w-full ${curTheme.buttonClass} py-3.5 px-4 font-bold tracking-[0.2em] text-[10.5px] uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none shadow-lg active:scale-[0.99]`}
+              className={`w-full ${curTheme.buttonClass} py-3.5 px-4 font-semibold tracking-wider text-xs uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none shadow-lg active:scale-[0.99]`}
             >
               {isAuthenticating ? (
                 <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  DECRYPTING MASTER KEY MATRIX...
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  {mfaRequired ? 'Verifying...' : 'Signing in...'}
                 </>
               ) : (
                 <>
-                  <Lock className="w-3.5 h-3.5" />
-                  {loginMethod === 'passkey' ? '[ UNLOCK WITH PASSKEY (WAY 1) ]' : '[ UNLOCK WITH EMAIL & PASSWORD (WAY 2) ]'}
+                  <Lock className="w-4 h-4" />
+                  {mfaRequired ? 'Verify MFA Code' : 'Sign In to Admin'}
                 </>
               )}
             </button>
           </form>
 
-          {/* Secure Route & Verified Credentials Showcase Card */}
-          <div className="pt-4 border-t border-white/10 space-y-3 font-mono text-[9px]">
-            <div className="bg-white/[0.02] border border-white/10 p-3 space-y-2.5">
-              <div className="flex justify-between items-center text-white/40">
-                <span className="uppercase text-[8px] font-bold tracking-widest text-emerald-400">// VERIFIED LOGIN WAYS (SHOW)</span>
-                <span className="text-[7.5px] text-white/30">SECURITY SPECS</span>
-              </div>
-
-              {/* Way 1 Info */}
-              <div className="bg-black/40 border border-white/10 p-2 space-y-1">
-                <div className="flex items-center justify-between text-[8px] text-white/60">
-                  <span className="font-bold text-white/90">WAY 1: MASTER PASSKEY</span>
-                  <span className="text-emerald-400 font-mono">1 FIELD</span>
-                </div>
-                <div className="text-[7.5px] text-white/40 uppercase">
-                  Passkey: <span className="text-white font-mono font-bold select-all">TCA-OWNER-2026!</span> or <span className="text-white/80 font-mono select-all">admin123</span>
-                </div>
-              </div>
-
-              {/* Way 2 Info */}
-              <div className="bg-black/40 border border-white/10 p-2 space-y-1">
-                <div className="flex items-center justify-between text-[8px] text-white/60">
-                  <span className="font-bold text-white/90">WAY 2: EMAIL + PASSWORD</span>
-                  <span className="text-cyan-400 font-mono">2 FIELDS</span>
-                </div>
-                <div className="text-[7.5px] text-white/40 uppercase">
-                  Email: <span className="text-white font-mono font-bold select-all">teamaccelry@gmail.com</span> | Pass: <span className="text-white font-mono font-bold select-all">TCA-OWNER-2026!</span>
-                </div>
-              </div>
-
-              {/* 1-Click Link */}
-              <div className="flex items-center justify-between bg-black/60 border border-white/10 px-2.5 py-1.5 text-[9px] text-white/80 font-mono">
-                <span className="truncate">/#owner-portal?key=TCA-OWNER-2026!</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard.writeText(`${window.location.origin}/#owner-portal?key=TCA-OWNER-2026!`);
-                    toast.success('1-CLICK LINK COPIED', { description: 'Auto-unlock link copied to clipboard.' });
-                  }}
-                  className="text-white/50 hover:text-white transition-colors ml-2 shrink-0 p-1 cursor-pointer"
-                  title="Copy 1-click auto-unlock link"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-
+          <div className="pt-1 text-center flex items-center justify-center gap-4">
+            {mfaRequired && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="text-xs text-white/45 hover:text-white transition-colors py-1 cursor-pointer"
+              >
+                Use different account
+              </button>
+            )}
             <button
               type="button"
               onClick={onBackToHome}
-              className="w-full text-center text-[9px] uppercase tracking-[0.2em] text-white/35 hover:text-white transition-colors py-1 block cursor-pointer"
+              className="text-xs text-white/45 hover:text-white transition-colors py-1 cursor-pointer"
             >
-              ← RETURN TO PUBLIC STOREFRONT
+              ← Back to Storefront
             </button>
           </div>
         </motion.div>
@@ -2181,7 +2179,7 @@ export function AdminPage({
       )}
 
       {/* HEADER SECTION NAVBAR */}
-      <header className={`w-full ${curTheme.headerBg} backdrop-blur-md border-b ${highContrastMode ? 'border-white/40 border-b-2' : curTheme.accentBorderSubtle} px-6 sm:px-12 py-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 relative z-20`}>
+      <header className={`w-full ${curTheme.headerBg} backdrop-blur-md border-b ${highContrastMode ? 'border-white/40 border-b-2' : curTheme.accentBorderSubtle} px-6 sm:px-12 py-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-5 sticky top-0 z-30`}>
         <div className="flex items-center gap-4">
           <button
             onClick={onBackToHome}
@@ -2192,82 +2190,65 @@ export function AdminPage({
           <div>
             <div className="flex items-center gap-3">
               <h1 className="text-xl uppercase font-bold tracking-[0.2em] flex items-center gap-2">
-                TCA OPERATIONAL MATRIX
-                <span className={`text-[9px] ${curTheme.badgeBg} ${curTheme.accentText} border px-2 py-0.5 tracking-widest font-extrabold uppercase animate-pulse`}>
-                  {curTheme.tag.split(' ')[0]}_ROOT
-                </span>
+                TCA ADMIN PANEL
               </h1>
             </div>
             <p className="text-[10px] text-white/40 tracking-[0.1em] font-light uppercase mt-1.5 flex items-center gap-1.5 font-mono">
-              <ShieldCheck className={`w-3.5 h-3.5 ${curTheme.accentText}`} /> Theme: <span className={`${curTheme.accentText} font-bold`}>{curTheme.name}</span> // Real-Time Connection Active
+              <ShieldCheck className={`w-3.5 h-3.5 ${curTheme.accentText}`} /> Real-Time Connection Active
             </p>
           </div>
         </div>
 
         {/* TABS CONTROLLER WITH THEME SELECTOR & DISCONNECT */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-          <div className="flex flex-wrap border border-white/10 bg-black/40 p-1 w-full sm:w-auto gap-y-1">
-            {(['analytics', 'inventory', 'orders', 'customers', 'support', 'campaign', 'leads', 'settings'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                className={`flex-grow sm:flex-none py-2 px-3.5 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase relative transition-colors duration-300 ${activeTab === tab ? `${curTheme.activeTabText} z-10` : 'text-white/40 hover:text-white cursor-pointer'}`}
-              >
-                {activeTab === tab && (
-                  <motion.div
-                    layoutId="activeAdminTab"
-                    className={`absolute inset-0 ${curTheme.activeTabBg} -z-10`}
-                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-                  />
-                )}
-                <span className="uppercase">
-                  {tab === 'leads' ? 'funnels & leads' : tab === 'campaign' ? 'promos & campaigns' : tab === 'support' ? 'support & tickets' : tab}
-                </span>
-              </button>
-            ))}
-          </div>
+          <div className={`flex flex-wrap border ${highContrastMode ? 'border-white/40' : 'border-white/10'} bg-black/40 p-1 w-full sm:w-auto gap-y-1`}>
+            {(['analytics', 'inventory', 'orders', 'customers', 'support', 'campaign', 'leads', 'settings'] as const).map((tab) => {
+              const badgeCount =
+                tab === 'orders' ? pendingOrdersCount :
+                tab === 'customers' ? pendingWholesaleCount :
+                tab === 'support' ? activeTicketsCount : 0;
 
-          {/* THEME MATRIX SELECTOR DROPDOWN */}
-          <div className="relative">
-            <button
-              onClick={() => setIsThemeMenuOpen(!isThemeMenuOpen)}
-              className={`flex items-center gap-2 px-3 py-2 border ${curTheme.accentBorder} bg-black/60 text-[9px] font-mono font-bold uppercase tracking-widest hover:border-white transition-all cursor-pointer h-full`}
-              title="Switch Owner Console Theme Palette"
-            >
-              <Palette className={`w-3.5 h-3.5 ${curTheme.accentText}`} />
-              <span className="hidden md:inline text-white/50">THEME:</span>
-              <span className={curTheme.accentText}>{curTheme.name}</span>
-              <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/20" style={{ backgroundColor: curTheme.dotColor }} />
-            </button>
-
-            {isThemeMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 w-64 bg-[#0a0a0c]/98 border border-white/20 p-2 shadow-2xl z-50 backdrop-blur-xl space-y-1 font-mono">
-                <div className="px-2 py-1.5 border-b border-white/10 flex justify-between items-center text-[8px] text-white/40 uppercase tracking-widest font-bold">
-                  <span>SELECT PALETTE MATRIX</span>
-                  <span className={curTheme.accentText}>HARD THEMES</span>
-                </div>
-                {Object.values(ADMIN_THEMES).map((th) => (
-                  <button
-                    key={th.id}
-                    onClick={() => handleSelectTheme(th.id)}
-                    className={`w-full flex items-center justify-between px-2.5 py-2 text-left text-[9px] uppercase tracking-wider transition-all cursor-pointer ${adminTheme === th.id ? `${th.badgeBg} ${th.accentText} font-bold` : 'text-white/60 hover:text-white hover:bg-white/5'}`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full inline-block border border-white/20" style={{ backgroundColor: th.dotColor }} />
-                      <span>{th.name}</span>
-                    </div>
-                    <span className="text-[7.5px] opacity-50 font-mono">{th.tag.split(' ')[0]}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+              return (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  className={`flex-grow sm:flex-none py-2 px-3.5 text-[9px] sm:text-[10px] font-bold tracking-widest uppercase relative transition-colors duration-300 flex items-center justify-center gap-1.5 ${activeTab === tab ? `${curTheme.activeTabText} z-10` : 'text-white/45 hover:text-white cursor-pointer'}`}
+                >
+                  {activeTab === tab && (
+                    <motion.div
+                      layoutId="activeAdminTab"
+                      className={`absolute inset-0 ${curTheme.activeTabBg} -z-10`}
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    />
+                  )}
+                  <span className="uppercase">
+                    {tab === 'analytics'
+                      ? 'Overview'
+                      : tab === 'inventory'
+                        ? 'Products'
+                        : tab === 'leads'
+                          ? 'Funnels & Leads'
+                          : tab === 'campaign'
+                            ? 'Promos & Drops'
+                            : tab === 'support'
+                              ? 'Support'
+                              : tab}
+                  </span>
+                  {badgeCount > 0 && (
+                    <span className={`px-1.5 py-0.2 text-[8px] font-mono font-extrabold rounded-none ${activeTab === tab ? 'bg-black/20 text-current' : `${curTheme.badgeBg} ${curTheme.accentText}`}`}>
+                      {badgeCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           <button
             onClick={handleLogout}
             className="text-[9px] tracking-widest uppercase border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white px-4 py-2.5 transition-all font-mono font-bold self-end sm:self-auto h-full cursor-pointer"
           >
-            [ DISCONNECT_SESSION ]
+            Log Out
           </button>
         </div>
       </header>
@@ -2281,10 +2262,10 @@ export function AdminPage({
 
             {/* KPI METRIC CARDS Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6">
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">TOTAL REVENUE NET</span>
+                    <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">NET REVENUE</span>
                     <h3 className="text-2xl font-bold tracking-tight">${totalRevenue.toLocaleString()}</h3>
                   </div>
                   <DollarSign className="w-4 h-4 text-white/35" />
@@ -2292,7 +2273,7 @@ export function AdminPage({
                 <span className="text-[10px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">+18.4% MoM</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">AVERAGE ORDER VALUE</span>
@@ -2303,10 +2284,10 @@ export function AdminPage({
                 <span className="text-[10px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">AOV Per Order</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">STYLING CONVERSION</span>
+                    <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">CONVERSION RATE</span>
                     <h3 className="text-2xl font-bold tracking-tight">{conversionRate.toFixed(2)}%</h3>
                   </div>
                   <Percent className="w-4 h-4 text-white/35" />
@@ -2314,7 +2295,7 @@ export function AdminPage({
                 <span className="text-[10px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">Order Conv Rate</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">UNIQUE TRAFFIC</span>
@@ -2325,7 +2306,7 @@ export function AdminPage({
                 <span className="text-[10px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">Active Session Track</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">CUSTOMER LTV</span>
@@ -2336,10 +2317,10 @@ export function AdminPage({
                 <span className="text-[10px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">Cohort LTV</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
-                    <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">CAPSULE MEMBERS</span>
+                    <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">NEWSLETTER SUBSCRIBERS</span>
                     <h3 className="text-2xl font-bold tracking-tight">{newsletterLeads.length}</h3>
                   </div>
                   <Users className="w-4 h-4 text-white/35" />
@@ -2352,11 +2333,11 @@ export function AdminPage({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
               {/* Gross Sales over time AreaChart (8 Columns) */}
-              <div className="lg:col-span-8 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8">
+              <div className={`lg:col-span-8 ${cardSurface} p-6 sm:p-8`}>
                 <div className="flex justify-between items-center mb-8 pb-4 border-b border-white/5">
                   <div>
                     <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">REVENUE TRENDS</span>
-                    <h4 className="text-lg uppercase font-bold tracking-wider">Storefront Performance Gross</h4>
+                    <h4 className="text-lg uppercase font-bold tracking-wider">Sales Over Time</h4>
                   </div>
                   <span className="text-[9px] uppercase tracking-widest bg-white text-black font-extrabold px-3 py-1 font-mono">Node Sync</span>
                 </div>
@@ -2365,25 +2346,25 @@ export function AdminPage({
                     <AreaChart data={salesTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                       <defs>
                         <linearGradient id="colorSales" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#ffffff" stopOpacity={0.15} />
-                          <stop offset="95%" stopColor="#ffffff" stopOpacity={0} />
+                          <stop offset="5%" stopColor={curTheme.dotColor} stopOpacity={0.22} />
+                          <stop offset="95%" stopColor={curTheme.dotColor} stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid stroke="#1c1c1f" strokeDasharray="3 3" vertical={false} />
                       <XAxis dataKey="name" stroke="#525252" tickLine={false} axisLine={false} dy={10} />
                       <YAxis stroke="#525252" tickLine={false} axisLine={false} />
-                      <Tooltip contentStyle={{ backgroundColor: '#0d0d0e', borderColor: 'rgba(255, 255, 255, 0.1)', fontFamily: "'Outfit', sans-serif" }} />
-                      <Area type="monotone" dataKey="Sales" stroke="#ffffff" strokeWidth={2} fillOpacity={1} fill="url(#colorSales)" />
+                      <Tooltip contentStyle={{ backgroundColor: '#0d0d0e', borderColor: 'rgba(255, 255, 255, 0.15)', fontFamily: "'Outfit', sans-serif" }} />
+                      <Area type="monotone" dataKey="Sales" stroke={curTheme.dotColor} strokeWidth={2} fillOpacity={1} fill="url(#colorSales)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
               {/* Traffic sources Pie Chart (4 Columns) */}
-              <div className="lg:col-span-4 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">TRAFFIC CHANNELS</span>
-                  <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Influx Distributions</h4>
+                  <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Traffic Sources</h4>
 
                   <div className="h-[180px] w-full relative flex items-center justify-center">
                     <ResponsiveContainer width="100%" height={180}>
@@ -2429,7 +2410,7 @@ export function AdminPage({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-8">
 
               {/* Column 1: Vertical conversion funnel (5 Columns) */}
-              <div className="lg:col-span-5 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-5 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">TELEMETRY TIER FILTER</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Storefront Conversion Funnel</h4>
@@ -2476,7 +2457,7 @@ export function AdminPage({
               </div>
 
               {/* Column 2: Real-time pixel console logger (7 Columns) */}
-              <div className="lg:col-span-7 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between h-[580px]">
+              <div className={`lg:col-span-7 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between h-[580px]`}>
                 <div className="flex flex-col h-full">
                   <div className="flex justify-between items-center mb-4 pb-4 border-b border-white/5">
                     <div>
@@ -2549,7 +2530,7 @@ export function AdminPage({
             </div>
 
             {/* Real-time Monitoring Console */}
-            <div className="border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 mt-8 space-y-8 animate-fade-in">
+            <div className={`${cardSurface} p-6 sm:p-8 mt-8 space-y-8 animate-fade-in`}>
               <div className="flex justify-between items-center pb-4 border-b border-white/5">
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">SYSTEM HEALTH MONITOR</span>
@@ -2712,12 +2693,17 @@ export function AdminPage({
                             .eq('id', p.id);
                         }
 
+                        // Sync in-memory catalog products without forcing a full page reload
+                        products.forEach((p) => {
+                          if (p.stock !== 500) {
+                            onEditProduct({ ...p, stock: 500, hasChanges: false });
+                          }
+                        });
+
                         toast.dismiss();
                         toast.success("INVENTORY SYNC COMPLETED", {
                           description: "All products stock levels successfully re-synced to 500 units B2B pool."
                         });
-
-                        setTimeout(() => window.location.reload(), 1500);
                       } catch (err: any) {
                         toast.dismiss();
                         toast.error("SYNC TIMEOUT EXCEEDED", {
@@ -2751,7 +2737,7 @@ export function AdminPage({
                     }}
                     className="bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500 hover:text-black border border-emerald-500/40 px-4 py-2.5 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-2"
                   >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> SYNC TCA_MASTER_DATABASE (559 SKUs)
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> SYNC TCA_MASTER_DATABASE ({products.length} SKUs)
                   </button>
                 </div>
               </div>
@@ -2817,7 +2803,7 @@ export function AdminPage({
                   <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" />
                   <input
                     type="text"
-                    placeholder="Search 559 items by SKU, name, fabric, or specs..."
+                    placeholder={`Search ${products.length} items by SKU, name, fabric, or specs...`}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="w-full bg-black/60 border border-white/10 hover:border-white/20 focus:border-white focus:outline-none py-3 pl-11 pr-8 text-xs uppercase tracking-[0.15em] font-mono text-white placeholder:text-white/25"
@@ -3051,15 +3037,31 @@ export function AdminPage({
                                 <button
                                   type="button"
                                   onClick={() => handleQuickStockAdjust(product, -10)}
-                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors"
+                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors cursor-pointer"
                                   title="Decrease stock by 10 units"
                                 >
                                   -10
                                 </button>
                                 <button
                                   type="button"
+                                  onClick={() => handleQuickStockAdjust(product, -1)}
+                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors cursor-pointer"
+                                  title="Decrease stock by 1 unit"
+                                >
+                                  -1
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleQuickStockAdjust(product, 1)}
+                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors cursor-pointer"
+                                  title="Increase stock by 1 unit"
+                                >
+                                  +1
+                                </button>
+                                <button
+                                  type="button"
                                   onClick={() => handleQuickStockAdjust(product, 10)}
-                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors"
+                                  className="px-1.5 py-0.5 hover:bg-white/10 text-white/60 hover:text-white text-[9px] transition-colors cursor-pointer"
                                   title="Increase stock by 10 units"
                                 >
                                   +10
@@ -3174,7 +3176,7 @@ export function AdminPage({
 
             {/* Pagination Controls */}
             {filteredProducts.length > 0 && inventoryItemsPerPage > 0 && (
-              <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border border-white/10 bg-[#0d0d0e] p-5 font-mono text-xs text-white">
+              <div className={`flex flex-col sm:flex-row justify-between items-center gap-4 ${cardSurface} p-5 font-mono text-xs text-white`}>
                 <span className="text-white/40 uppercase font-bold tracking-wider text-[10px]">
                   Showing {Math.min((inventoryPage - 1) * INVENTORY_ITEMS_PER_PAGE + 1, filteredProducts.length)}-{Math.min(inventoryPage * INVENTORY_ITEMS_PER_PAGE, filteredProducts.length)} of {filteredProducts.length} Spreadsheet SKUs
                 </span>
@@ -3239,7 +3241,7 @@ export function AdminPage({
           <div className="space-y-12 animate-fade-in">
             {/* ORDER METRICS */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">TOTAL SALES GROSS</span>
@@ -3254,7 +3256,7 @@ export function AdminPage({
                 </span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">ORDERS DISPATCHED</span>
@@ -3265,7 +3267,7 @@ export function AdminPage({
                 <span className="text-[9px] text-white/40 font-mono tracking-wider uppercase">ARCHIVE SALES DISPATCH</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">PENDING ROUTE</span>
@@ -3278,7 +3280,7 @@ export function AdminPage({
                 <span className="text-[9px] text-amber-500/70 font-mono tracking-wider uppercase">WAITING LOGISTICS DISPATCH</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">COMPLETED DELIVERIES</span>
@@ -3293,7 +3295,7 @@ export function AdminPage({
             </div>
 
             {/* SEARCH & FILTERS BAR */}
-            <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-[#0d0d0e] border border-white/10 p-5">
+            <div className={`flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 ${cardSurface} p-5`}>
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-3.5 w-4 h-4 text-white/30" />
                 <input
@@ -3301,38 +3303,59 @@ export function AdminPage({
                   value={orderSearchQuery}
                   onChange={(e) => setOrderSearchQuery(e.target.value)}
                   placeholder="SEARCH ORDERS BY ID, CUSTOMER NAME OR EMAIL..."
-                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none pl-12 pr-4 py-3 text-[10px] sm:text-xs uppercase tracking-[0.15em] text-white font-mono w-full"
+                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none pl-12 pr-9 py-3 text-[10px] sm:text-xs uppercase tracking-[0.15em] text-white font-mono w-full"
                 />
+                {orderSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setOrderSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white text-xs cursor-pointer"
+                    title="Clear order search"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {(['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const).map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setOrderStatusFilter(status)}
-                    className={`py-2.5 px-4 text-[9px] font-bold tracking-widest uppercase border transition-all ${orderStatusFilter === status
-                        ? 'bg-[#f4f4f0] text-black border-[#f4f4f0]'
-                        : 'bg-black/40 text-white/40 border-white/10 hover:text-white hover:border-white/30'
-                      }`}
-                  >
-                    {status}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2">
+                {(['all', 'pending', 'pending_b2b_approval', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const).map((status) => {
+                  const count = status === 'all' ? orders.length : orders.filter(o => o.status === status).length;
+                  return (
+                    <button
+                      key={status}
+                      onClick={() => setOrderStatusFilter(status)}
+                      className={`py-2.5 px-3.5 text-[9px] font-bold tracking-widest uppercase border transition-all cursor-pointer ${orderStatusFilter === status
+                          ? `${curTheme.activeTabBg} border-white/40`
+                          : 'bg-black/40 text-white/40 border-white/10 hover:text-white hover:border-white/30'
+                        }`}
+                    >
+                      {status === 'pending_b2b_approval' ? 'B2B DRAFT' : status} ({count})
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={handleExportOrdersCSV}
+                  className="py-2.5 px-3.5 text-[9px] font-mono font-bold tracking-widest uppercase border border-white/20 bg-zinc-900 text-white/90 hover:bg-white hover:text-black transition-all flex items-center gap-1.5 cursor-pointer"
+                  title="Export filtered orders to CSV"
+                >
+                  <Download className="w-3.5 h-3.5" /> CSV
+                </button>
               </div>
             </div>
 
             {/* ORDERS TABLE CONTAINER */}
-            <div className="border border-white/10 bg-[#0d0d0e] overflow-hidden">
+            <div className={`${cardSurface} overflow-hidden`}>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[900px]">
                   <thead>
                     <tr className="border-b border-white/15 bg-black/65 text-[9px] uppercase tracking-[0.3em] text-white/40 font-bold font-mono">
                       <th className="py-4 px-6">Order ID</th>
-                      <th className="py-4 px-6">Timestamp</th>
-                      <th className="py-4 px-6">Customer Context</th>
-                      <th className="py-4 px-6">Items Count</th>
-                      <th className="py-4 px-6">Gross Capital</th>
-                      <th className="py-4 px-6">Telemetry Status</th>
+                      <th className="py-4 px-6">Date</th>
+                      <th className="py-4 px-6">Customer</th>
+                      <th className="py-4 px-6">Items</th>
+                      <th className="py-4 px-6">Total</th>
+                      <th className="py-4 px-6">Status</th>
                       <th className="py-4 px-6 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -3509,7 +3532,7 @@ export function AdminPage({
                                               <input
                                                 type="text"
                                                 placeholder="ENTER CARRIER TRACKING ID..."
-                                                value={trackingInputs[order.id] || (order.trackingNumber === 'CANCELLED' ? '' : order.trackingNumber) || ''}
+                                                value={trackingInputs[order.id] ?? (order.trackingNumber === 'CANCELLED' ? '' : order.trackingNumber) ?? ''}
                                                 onChange={(e) => setTrackingInputs(prev => ({ ...prev, [order.id]: e.target.value }))}
                                                 className="w-full bg-black/60 border border-white/15 focus:border-white focus:outline-none px-3 py-2 text-[10px] uppercase tracking-widest text-white"
                                               />
@@ -3517,15 +3540,21 @@ export function AdminPage({
 
                                             <button
                                               onClick={async () => {
-                                                const trk = trackingInputs[order.id] || (order.trackingNumber === 'CANCELLED' ? null : order.trackingNumber) || null;
-                                                console.log(`[UI Click] Clicked COMMIT LOGISTICS for order [${order.id}] with tracking [${trk}]`);
+                                                const rawInput = trackingInputs[order.id];
+                                                const trk = rawInput !== undefined
+                                                  ? (rawInput.trim() || null)
+                                                  : ((order.trackingNumber === 'CANCELLED' ? null : order.trackingNumber) || null);
                                                 const res = await onUpdateOrderStatus(order.id, order.status, trk);
-                                                console.log(`[UI Response] COMMIT LOGISTICS result:`, res);
+                                                if (res) {
+                                                  toast.success('LOGISTICS TELEMETRY COMMITTED', {
+                                                    description: trk ? `Tracking ${trk} synced to order ${order.id}.` : `Tracking cleared for order ${order.id}.`
+                                                  });
+                                                }
                                               }}
                                               className="w-full py-2 bg-white text-black border border-white hover:bg-transparent hover:text-white transition-all text-[9px] uppercase tracking-widest font-bold font-mono flex items-center justify-center gap-1.5 cursor-pointer"
                                             >
                                               <Truck className="w-3.5 h-3.5" />
-                                              COMMIT LOGISTICS TELEMETRY
+                                              SAVE TRACKING & STATUS
                                             </button>
 
                                             {order.trackingNumber && order.trackingNumber !== 'CANCELLED' && (() => {
@@ -3616,7 +3645,7 @@ export function AdminPage({
         {activeTab === 'customers' && (
           <div className="space-y-12 animate-fade-in">
             {/* PENDING WHOLESALE APPLICATIONS QUEUE */}
-            <div className="border border-white/10 bg-[#0d0d0e] p-6 space-y-6">
+            <div className={`${cardSurface} p-6 space-y-6`}>
               <div className="border-b border-white/5 pb-3 text-left">
                 <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-mono font-bold block mb-1">PENDING APPLICATIONS</span>
                 <h4 className="text-base font-bold text-white uppercase font-sans">Wholesale Business Registrations</h4>
@@ -3692,7 +3721,7 @@ export function AdminPage({
 
             {/* CUSTOMER ANALYTICS OVERVIEW */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">TOTAL CRM ACCOUNTS</span>
@@ -3703,7 +3732,7 @@ export function AdminPage({
                 <span className="text-[9px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">Verified CRM Registries</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">VIP ACCREDITATIONS</span>
@@ -3716,7 +3745,7 @@ export function AdminPage({
                 <span className="text-[9px] text-yellow-500/80 font-mono tracking-wider uppercase font-bold">SPENT OVER $2,500 EACH</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">TOTAL LTV COLLECTIVE</span>
@@ -3729,7 +3758,7 @@ export function AdminPage({
                 <span className="text-[9px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase">NET LTV ACTIVE</span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all">
+              <div className={`${cardSurface} p-6 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/30 uppercase tracking-[0.25em] font-bold block mb-1">AVG Spend PER CAPITA</span>
@@ -3744,7 +3773,7 @@ export function AdminPage({
             </div>
 
             {/* SEARCH & TIER FILTER PANEL */}
-            <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 bg-[#0d0d0e] border border-white/10 p-5">
+            <div className={`flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4 ${cardSurface} p-5`}>
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-3.5 w-4 h-4 text-white/30" />
                 <input
@@ -3752,8 +3781,18 @@ export function AdminPage({
                   value={customerSearchQuery}
                   onChange={(e) => setCustomerSearchQuery(e.target.value)}
                   placeholder="SEARCH CUSTOMERS BY NAME, EMAIL OR LOCATION STATE..."
-                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none pl-12 pr-4 py-3 text-[10px] sm:text-xs uppercase tracking-[0.15em] text-white font-mono w-full"
+                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none pl-12 pr-9 py-3 text-[10px] sm:text-xs uppercase tracking-[0.15em] text-white font-mono w-full"
                 />
+                {customerSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomerSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white text-xs cursor-pointer"
+                    title="Clear customer search"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
 
               <div className="flex flex-wrap gap-2">
@@ -3773,7 +3812,7 @@ export function AdminPage({
             </div>
 
             {/* CUSTOMER DIRECTORY LIST */}
-            <div className="border border-white/10 bg-[#0d0d0e] overflow-hidden">
+            <div className={`${cardSurface} overflow-hidden`}>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse min-w-[900px]">
                   <thead>
@@ -3851,7 +3890,7 @@ export function AdminPage({
                   {(() => {
                     const vips = customers.filter(c => c.totalSpend > 2500);
                     return (
-                      <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono">
+                      <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono`}>
                         <div>
                           <span className="text-[9px] text-yellow-500 uppercase tracking-[0.25em] font-bold block mb-1">VIP SEGMENT (+$2.5K)</span>
                           <h3 className="text-2xl font-bold tracking-tight text-white">{vips.length} Users</h3>
@@ -3868,7 +3907,7 @@ export function AdminPage({
                   {(() => {
                     const b2b = customers.filter(c => c.wholesaleStatus === 'approved');
                     return (
-                      <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono">
+                      <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono`}>
                         <div>
                           <span className="text-[9px] text-blue-400 uppercase tracking-[0.25em] font-bold block mb-1">B2B TRADE PARTNERS</span>
                           <h3 className="text-2xl font-bold tracking-tight text-white">{b2b.length} Users</h3>
@@ -3885,7 +3924,7 @@ export function AdminPage({
                   {(() => {
                     const engaged = customers.filter(c => c.ordersCount >= 2);
                     return (
-                      <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono">
+                      <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono`}>
                         <div>
                           <span className="text-[9px] text-emerald-400 uppercase tracking-[0.25em] font-bold block mb-1">ENGAGED REPEAT (2+ ORDERS)</span>
                           <h3 className="text-2xl font-bold tracking-tight text-white">{engaged.length} Users</h3>
@@ -3902,7 +3941,7 @@ export function AdminPage({
                   {(() => {
                     const dormant = customers.filter(c => c.ordersCount === 0);
                     return (
-                      <div className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono">
+                      <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] hover:border-white/30 transition-all font-mono`}>
                         <div>
                           <span className="text-[9px] text-red-400 uppercase tracking-[0.25em] font-bold block mb-1">DORMANT (0 ORDERS)</span>
                           <h3 className="text-2xl font-bold tracking-tight text-white">{dormant.length} Users</h3>
@@ -3928,7 +3967,7 @@ export function AdminPage({
                 </p>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] overflow-hidden">
+              <div className={`${cardSurface} overflow-hidden`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[800px]">
                     <thead>
@@ -4007,7 +4046,7 @@ export function AdminPage({
                 </p>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] overflow-hidden">
+              <div className={`${cardSurface} overflow-hidden`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[700px]">
                     <thead>
@@ -4074,7 +4113,7 @@ export function AdminPage({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
               {/* Countdown overrides (6 columns) */}
-              <div className="lg:col-span-6 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-6 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CAPSULE LAUNCH PORTAL</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Drop Countdown Override</h4>
@@ -4110,7 +4149,7 @@ export function AdminPage({
               </div>
 
               {/* Marquees override (6 columns) */}
-              <div className="lg:col-span-6 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-6 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">HEADER MARQUEE OVERRIDES</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Announcement Marquees Broadcasting</h4>
@@ -4148,7 +4187,7 @@ export function AdminPage({
 
             {/* NEW SECTION: ANNOUNCEMENT & NOTIFICATION BROADCASTER */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 border-t border-white/10 pt-12 text-left">
-              <div className="lg:col-span-12 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
+              <div className={`lg:col-span-12 ${cardSurface} p-6 sm:p-8 space-y-6`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">DISPATCH ANNOUNCEMENTS</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider">Send an Announcement</h4>
@@ -4211,7 +4250,7 @@ export function AdminPage({
             {/* NEW SECTION: DISCOUNT & PROMO CODES ENGINE */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 border-t border-white/10 pt-12">
               {/* Left Column: Create Code Form */}
-              <div className="lg:col-span-4 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">PROMOTION CODE PROTOC ENGINE</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Deploy New Promotional Code</h4>
@@ -4235,7 +4274,7 @@ export function AdminPage({
 
                     <div className="grid grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono">DISCOUNT ALGEBRA</label>
+                        <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono">DISCOUNT TYPE</label>
                         <select
                           value={promoType}
                           onChange={(e) => setPromoType(e.target.value as any)}
@@ -4313,7 +4352,7 @@ export function AdminPage({
               </div>
 
               {/* Right Column: Promos Grid Table */}
-              <div className="lg:col-span-8 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-8 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">PROMOTION REGISTRY DB</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Active Promotional Matrices ({promoCodes.length})</h4>
@@ -4322,12 +4361,12 @@ export function AdminPage({
                     <table className="w-full text-left border-collapse min-w-[550px]">
                       <thead>
                         <tr className="border-b border-white/15 bg-black/65 text-[8px] uppercase tracking-[0.25em] text-white/40 font-bold font-mono">
-                          <th className="py-3 px-4">Promo Code Key</th>
-                          <th className="py-3 px-4">Algebra Type</th>
-                          <th className="py-3 px-4">Benefit Ratio</th>
-                          <th className="py-3 px-4">LTV Limit Threshold</th>
-                          <th className="py-3 px-4">Total Usage Velocity</th>
-                          <th className="py-3 px-4">Expiration</th>
+                          <th className="py-3 px-4">Promo Code</th>
+                          <th className="py-3 px-4">Type</th>
+                          <th className="py-3 px-4">Discount</th>
+                          <th className="py-3 px-4">Min. Order</th>
+                          <th className="py-3 px-4">Usage</th>
+                          <th className="py-3 px-4">Expires</th>
                           <th className="py-3 px-4 text-right">Actions</th>
                         </tr>
                       </thead>
@@ -4451,7 +4490,7 @@ export function AdminPage({
                   }
 
                   return (
-                    <div key={exp.id} className="border border-white/10 bg-[#0d0d0e] p-6 flex flex-col justify-between space-y-6">
+                    <div key={exp.id} className={`${cardSurface} p-6 flex flex-col justify-between space-y-6`}>
                       <div className="flex justify-between items-start">
                         <div>
                           <div className="flex items-center gap-2 mb-1.5">
@@ -4637,7 +4676,7 @@ export function AdminPage({
 
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                 {funnelStats.map((stat, idx) => (
-                  <div key={idx} className="border border-white/10 bg-[#0d0d0e] p-5 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all select-none">
+                  <div key={idx} className={`${cardSurface} p-5 flex flex-col justify-between h-[130px] hover:border-white/30 transition-all select-none`}>
                     <div className="flex justify-between items-start">
                       <div>
                         <span className="text-[9px] text-white/40 uppercase tracking-widest font-mono font-bold block mb-1">{stat.label}</span>
@@ -4673,7 +4712,7 @@ export function AdminPage({
                 </span>
               </div>
 
-              <div className="border border-white/10 bg-[#0d0d0e] overflow-hidden">
+              <div className={`${cardSurface} overflow-hidden`}>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[950px]">
                     <thead>
@@ -4830,7 +4869,7 @@ export function AdminPage({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
               {/* Pre-drop Intent Predictive BarChart (7 Columns) */}
-              <div className="lg:col-span-7 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8">
+              <div className={`lg:col-span-7 ${cardSurface} p-6 sm:p-8`}>
                 <div className="flex justify-between items-center mb-8 pb-4 border-b border-white/5">
                   <div>
                     <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">INTENT METRICS PRE-CALIBRATION</span>
@@ -4860,7 +4899,7 @@ export function AdminPage({
               </div>
 
               {/* Sizing Recommendations distribution PieChart (5 Columns) */}
-              <div className="lg:col-span-5 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 flex flex-col justify-between">
+              <div className={`lg:col-span-5 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">SIZING ANALYTICS MATRICES</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Recommended Size Queries Distribution</h4>
@@ -5011,213 +5050,114 @@ export function AdminPage({
         {activeTab === 'settings' && (
           <div className="space-y-12 animate-fade-in">
 
-            {/* OWNER CREDENTIALS & ACCESS PASSKEY */}
-            <div className="border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
+            {/* ADMIN SECURITY, ROLE & MFA */}
+            <div className={`${cardSurface} p-6 sm:p-8 space-y-6`}>
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/10 pb-4">
                 <div>
                   <div className="flex items-center gap-2 mb-1">
-                    <Key className="w-4 h-4 text-emerald-400" />
-                    <span className="text-[9px] text-emerald-400 uppercase tracking-[0.3em] font-mono font-bold">SECURITY ENCLAVE // LEVEL 5</span>
+                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <span className="text-[9px] text-emerald-400 uppercase tracking-[0.3em] font-mono font-bold">SUPABASE AUTH // ROLE & MFA</span>
                   </div>
-                  <h3 className="text-lg uppercase font-bold tracking-wider">Owner Portal Credentials & Private Link</h3>
+                  <h3 className="text-lg uppercase font-bold tracking-wider">Admin Account Security & 2FA</h3>
                   <p className="text-[10px] text-white/40 font-mono mt-1">
-                    Configure the master passkey required to access this console. Keep this link and passcode confidential.
+                    Authenticated via Supabase Auth. Legacy passkey and URL unlock bypasses are disabled.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-1 bg-emerald-950/40 border border-emerald-900/50 text-emerald-400 text-[8.5px] uppercase font-mono font-bold tracking-widest">
-                    ACTIVE OWNER SESSION
+                    ROLE: {(adminRole || 'owner').toUpperCase()}
                   </span>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                {/* Passkey management */}
-                <div className="space-y-4 bg-black/40 border border-white/5 p-4">
-                  <span className="text-[8.5px] uppercase tracking-widest text-white/50 font-bold font-mono block">UPDATE MASTER OWNER PASSKEY</span>
-                  <div className="space-y-3 font-mono">
-                    <div className="flex flex-col gap-1.5">
-                      <label className="text-[7.5px] uppercase tracking-widest text-white/40 font-bold">New Owner Passkey</label>
-                      <input
-                        type="text"
-                        id="new-owner-passkey-input"
-                        defaultValue={localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!'}
-                        placeholder="Set new secret passkey..."
-                        className="bg-black border border-white/15 focus:border-white focus:outline-none p-2.5 text-xs text-white tracking-widest font-mono"
-                      />
+                <div className="space-y-3 bg-black/40 border border-white/5 p-4 font-mono text-xs">
+                  <span className="text-[8.5px] uppercase tracking-widest text-white/50 font-bold block">ACTIVE SESSION</span>
+                  <div className="space-y-1.5 text-[11px]">
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Account:</span>
+                      <span className="text-white">{adminEmail || 'Authenticated Admin'}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const input = document.getElementById('new-owner-passkey-input') as HTMLInputElement;
-                        if (input && input.value.trim().length >= 4) {
-                          localStorage.setItem('tca_owner_master_passcode', input.value.trim());
-                          toast.success('OWNER PASSKEY UPDATED', {
-                            description: 'New master passkey active. Use this key on your next login.'
-                          });
-                        } else {
-                          toast.error('INVALID PASSKEY', { description: 'Passkey must be at least 4 characters long.' });
-                        }
-                      }}
-                      className="bg-white text-black hover:bg-emerald-400 border border-white hover:border-emerald-400 py-2 px-4 text-[9px] font-mono font-bold uppercase tracking-widest transition-all cursor-pointer"
-                    >
-                      SAVE NEW PASSKEY
-                    </button>
-                  </div>
-                </div>
-
-                {/* Dedicated Link Info */}
-                <div className="space-y-4 bg-black/40 border border-white/5 p-4">
-                  <span className="text-[8.5px] uppercase tracking-widest text-white/50 font-bold font-mono block">DEDICATED SECRET URL FOR OWNER</span>
-                  <div className="space-y-2 font-mono text-[9px]">
-                    <p className="text-white/40 leading-relaxed">
-                      Only the owner can access this portal by visiting this URL and entering the master passkey:
-                    </p>
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between bg-black border border-white/15 p-2 gap-2 text-white/80 font-mono">
-                      <span className="truncate">{window.location.origin}/#owner-portal</span>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(`${window.location.origin}/#owner-portal`);
-                            toast.success('LINK COPIED', { description: 'Secret Owner Link copied to clipboard.' });
-                          }}
-                          className="px-2.5 py-1 bg-white text-black text-[8px] font-bold uppercase tracking-wider hover:bg-emerald-400 transition-colors cursor-pointer"
-                        >
-                          COPY LINK
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const curKey = localStorage.getItem('tca_owner_master_passcode') || 'TCA-OWNER-2026!';
-                            navigator.clipboard.writeText(`${window.location.origin}/#owner-portal?key=${encodeURIComponent(curKey)}`);
-                            toast.success('1-CLICK AUTH LINK COPIED', { description: 'Direct auto-unlock URL with key copied.' });
-                          }}
-                          className="px-2.5 py-1 bg-emerald-950/60 border border-emerald-500/40 text-emerald-400 text-[8px] font-bold uppercase tracking-wider hover:bg-emerald-400 hover:text-black transition-colors cursor-pointer"
-                          title="Copy direct 1-click link that auto-unlocks with passkey"
-                        >
-                          1-CLICK AUTH LINK
-                        </button>
-                      </div>
+                    <div className="flex justify-between">
+                      <span className="text-white/40">Role:</span>
+                      <span className="text-emerald-400 uppercase font-bold">{adminRole || 'owner'}</span>
                     </div>
-                    <p className="text-[8px] text-white/30 uppercase mt-2">
-                      Alternative routes: /#owner, /#admin
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* HARD THEME & COLOR MATRIX CONTROLLER */}
-            <div className={`border ${curTheme.accentBorderSubtle} bg-[#0d0d0e] p-6 sm:p-8 space-y-6 relative overflow-hidden`}>
-              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/10 pb-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Palette className={`w-4 h-4 ${curTheme.accentText}`} />
-                    <span className={`text-[9px] ${curTheme.accentText} uppercase tracking-[0.3em] font-mono font-bold`}>
-                      VISUAL TELEMETRY // PALETTE ENGINE
-                    </span>
-                  </div>
-                  <h3 className="text-lg uppercase font-bold tracking-wider">Owner Console Themes & Hard Contrast</h3>
-                  <p className="text-[10px] text-white/40 font-mono mt-1">
-                    Select your operational matrix theme and customize contrast, radar grid backdrop, and brutalist color accents.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 ${curTheme.badgeBg} ${curTheme.accentText} text-[8.5px] uppercase font-mono font-bold tracking-widest`}>
-                    ACTIVE: {curTheme.name.toUpperCase()}
-                  </span>
-                </div>
-              </div>
-
-              {/* 6 Hard Theme Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {Object.values(ADMIN_THEMES).map((th) => {
-                  const isSelected = adminTheme === th.id;
-                  return (
-                    <div
-                      key={th.id}
-                      onClick={() => handleSelectTheme(th.id)}
-                      className={`p-4 border transition-all cursor-pointer relative overflow-hidden group select-none ${isSelected
-                          ? `${th.accentBorder} bg-black/90 ring-1 ring-white/40 shadow-lg`
-                          : 'border-white/10 bg-black/40 hover:border-white/30 hover:bg-black/60'
-                        }`}
-                    >
-                      {isSelected && (
-                        <div className="absolute top-0 right-0 w-8 h-8 flex items-center justify-center bg-white/10 border-b border-l border-white/20">
-                          <Check className="w-3.5 h-3.5 text-white" />
-                        </div>
-                      )}
-                      <div className="flex items-center gap-2.5 mb-2">
-                        <span className="w-3.5 h-3.5 rounded-full border border-white/30 shadow-sm shrink-0" style={{ backgroundColor: th.dotColor }} />
-                        <span className="text-xs uppercase font-extrabold tracking-wider text-white truncate">{th.name}</span>
-                      </div>
-                      <span className={`text-[8px] uppercase tracking-widest font-mono block mb-3 font-bold ${th.accentText}`}>
-                        {th.tag}
+                    <div className="flex justify-between">
+                      <span className="text-white/40">MFA (2FA):</span>
+                      <span className={mfaEnrolled ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>
+                        {mfaEnrolled ? 'ENABLED (TOTP)' : 'NOT ENROLLED'}
                       </span>
-                      {/* Mini visual mockup bar */}
-                      <div className="flex items-center gap-1.5 pt-2 border-t border-white/5">
-                        <span className="h-2 flex-1 rounded-none shadow-sm" style={{ backgroundColor: th.dotColor }} />
-                        <span className="h-2 w-8 bg-white/25 rounded-none" />
-                        <span className="h-2 w-4 bg-white/10 rounded-none" />
-                      </div>
                     </div>
-                  );
-                })}
-              </div>
-
-              {/* Display & Contrast Controls */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                <div className="p-4 bg-black/40 border border-white/5 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <span className="text-[9px] uppercase tracking-widest text-white/70 font-mono font-bold block">
-                      HIGH CONTRAST BRUTALIST MODE
-                    </span>
-                    <p className="text-[8px] text-white/35 font-mono">
-                      Thickens border lines to 2px, maximizes text luminescence, and sets stark raw contrast.
-                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !highContrastMode;
-                      setHighContrastMode(next);
-                      localStorage.setItem('tca_admin_high_contrast', String(next));
-                      toast.success(next ? 'HIGH CONTRAST ACTIVE' : 'STANDARD CONTRAST RESTORED');
-                    }}
-                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${highContrastMode
-                        ? `${curTheme.accentBg} border-white`
-                        : 'border-white/20 text-white/50 hover:text-white'
-                      }`}
-                  >
-                    {highContrastMode ? '[ ENABLED ]' : '[ DISABLED ]'}
-                  </button>
                 </div>
 
-                <div className="p-4 bg-black/40 border border-white/5 flex items-center justify-between">
-                  <div className="space-y-1">
-                    <span className="text-[9px] uppercase tracking-widest text-white/70 font-mono font-bold block">
-                      CYBER GRID BACKDROP
-                    </span>
-                    <p className="text-[8px] text-white/35 font-mono">
-                      Projects tactical 32px telemetry coordinate grid matrix across dashboard background.
+                <div className="space-y-3 bg-black/40 border border-white/5 p-4 font-mono text-xs">
+                  <span className="text-[8.5px] uppercase tracking-widest text-white/50 font-bold block">TWO-FACTOR AUTHENTICATION (TOTP)</span>
+                  {mfaEnrolled ? (
+                    <p className="text-[10px] text-emerald-400/90 leading-relaxed">
+                      Authenticator MFA is active on this admin account. Every sign-in requires your TOTP code.
                     </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !showGridBackdrop;
-                      setShowGridBackdrop(next);
-                      localStorage.setItem('tca_admin_grid_backdrop', String(next));
-                      toast.success(next ? 'GRID MATRIX VISIBLE' : 'GRID MATRIX HIDDEN');
-                    }}
-                    className={`px-3 py-1.5 text-[8.5px] font-mono font-bold uppercase tracking-widest border transition-all cursor-pointer ${showGridBackdrop
-                        ? `${curTheme.accentBg} border-white`
-                        : 'border-white/20 text-white/50 hover:text-white'
-                      }`}
-                  >
-                    {showGridBackdrop ? '[ ENABLED ]' : '[ DISABLED ]'}
-                  </button>
+                  ) : mfaEnrollQr ? (
+                    <div className="space-y-3">
+                      <p className="text-[10px] text-white/60">Scan this QR code in Google Authenticator or 1Password, then enter the 6-digit code:</p>
+                      <div className="bg-white p-2 inline-block" dangerouslySetInnerHTML={{ __html: mfaEnrollQr }} />
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          maxLength={6}
+                          value={mfaEnrollCode}
+                          onChange={(e) => setMfaEnrollCode(e.target.value.replace(/\D/g, ''))}
+                          placeholder="6-digit code"
+                          className="bg-black border border-white/20 px-3 py-1.5 text-xs text-white w-32"
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!mfaEnrollFactorId || mfaEnrollCode.length !== 6) return;
+                            try {
+                              const { error } = await supabase.auth.mfa.challengeAndVerify({
+                                factorId: mfaEnrollFactorId,
+                                code: mfaEnrollCode
+                              });
+                              if (error) throw error;
+                              setMfaEnrolled(true);
+                              setMfaEnrollQr(null);
+                              setMfaEnrollFactorId(null);
+                              setMfaEnrollCode('');
+                              toast.success('MFA ENABLED', { description: 'TOTP two-factor authentication is now active.' });
+                            } catch (err: any) {
+                              toast.error('MFA VERIFICATION FAILED', { description: err.message });
+                            }
+                          }}
+                          className="px-3 py-1.5 bg-emerald-500 text-black font-bold text-[10px] uppercase cursor-pointer"
+                        >
+                          Verify & Activate
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5">
+                      <p className="text-[10px] text-white/45 leading-relaxed">
+                        Protect this admin account with an authenticator app (TOTP).
+                      </p>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp' });
+                            if (error) throw error;
+                            setMfaEnrollFactorId(data.id);
+                            setMfaEnrollQr(data.totp.qr_code);
+                          } catch (err: any) {
+                            toast.error('MFA ENROLLMENT FAILED', { description: err.message });
+                          }
+                        }}
+                        className="bg-white text-black hover:bg-emerald-400 border border-white hover:border-emerald-400 py-2 px-4 text-[9px] font-bold uppercase tracking-widest transition-all cursor-pointer"
+                      >
+                        Enable Authenticator MFA
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -5225,7 +5165,7 @@ export function AdminPage({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
               {/* Column 1: Store Config (4 Columns) */}
-              <div className="lg:col-span-4 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
+              <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 space-y-6`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">OPERATIONAL CONFIG INDEX</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider">Store Settings & Gates</h4>
@@ -5523,7 +5463,7 @@ export function AdminPage({
                 </form>
 
                 {/* Security Status Panel */}
-                <div className="border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6 mt-8 animate-fade-in">
+                <div className={`${cardSurface} p-6 sm:p-8 space-y-6 mt-8 animate-fade-in`}>
                   <div>
                     <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">SECURITY & HARDENING MATRICES</span>
                     <h4 className="text-lg uppercase font-bold tracking-wider">Storefront Security Posture</h4>
@@ -5566,7 +5506,7 @@ export function AdminPage({
               </div>
 
               {/* Column 2: Media Asset Library (4 Columns) */}
-              <div className="lg:col-span-4 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
+              <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 space-y-6`}>
                 <div className="flex justify-between items-start">
                   <div>
                     <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">ASSET REPOSITORY SYSTEM</span>
@@ -5687,7 +5627,7 @@ export function AdminPage({
               </div>
 
               {/* Column 3: Operational Activity Log Terminal (4 Columns) */}
-              <div className="lg:col-span-4 border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6">
+              <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 space-y-6`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">REAL-TIME OPERATIONAL RELAY</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider">Audit Security Log</h4>
@@ -5747,7 +5687,7 @@ export function AdminPage({
             </div>
 
             {/* ─── STOREFRONT IMAGERY CUSTOMIZATION ───────────────────────── */}
-            <div className="border border-white/10 bg-[#0d0d0e] p-6 sm:p-8 space-y-6 mt-8">
+            <div className={`${cardSurface} p-6 sm:p-8 space-y-6 mt-8`}>
               <div className="flex justify-between items-start">
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">VISUAL IDENTITY CONTROL</span>
@@ -6034,7 +5974,7 @@ export function AdminPage({
 
         {activeTab === 'support' && (
           <div className="space-y-8 animate-fade-in text-left">
-            <div className="border border-white/10 bg-[#0d0d0e] p-6 sm:p-8">
+            <div className={`${cardSurface} p-6 sm:p-8`}>
               <div className="flex justify-between items-start pb-4 border-b border-white/5 mb-6">
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">LIVE CHAT & CUSTOMER SERVICE HUD</span>
@@ -6124,7 +6064,25 @@ export function AdminPage({
 
                         {/* Ticket status controls */}
                         <div className="flex items-center gap-2">
-                          <label className="text-[8px] font-bold text-white/30 uppercase tracking-widest font-mono">Status:</label>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const nextStatus = selectedConv.status === 'resolved' ? 'active' : 'resolved';
+                              const { error } = await supabase
+                                .from('conversations')
+                                .update({ status: nextStatus })
+                                .eq('id', selectedConv.id);
+                              if (!error) {
+                                toast.success(nextStatus === 'resolved' ? 'Ticket marked as RESOLVED' : 'Ticket REOPENED');
+                                fetchConversations();
+                              } else {
+                                toast.error('Failed to update ticket status');
+                              }
+                            }}
+                            className={`px-2.5 py-1.5 text-[8.5px] font-mono font-bold uppercase border transition-colors cursor-pointer ${selectedConv.status === 'resolved' ? 'border-amber-500/40 text-amber-400 hover:bg-amber-500 hover:text-black' : 'border-emerald-500/40 text-emerald-400 hover:bg-emerald-500 hover:text-black'}`}
+                          >
+                            {selectedConv.status === 'resolved' ? 'Reopen' : 'Mark Resolved'}
+                          </button>
                           <select
                             value={selectedConv.status}
                             onChange={async (e) => {
@@ -6146,6 +6104,14 @@ export function AdminPage({
                             <option value="resolved">Resolved</option>
                             <option value="archived">Archived</option>
                           </select>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTicket(selectedConv.id)}
+                            className="p-1.5 border border-red-900/40 text-red-400 hover:bg-red-500 hover:text-white transition-colors cursor-pointer"
+                            title="Delete support ticket"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
 
@@ -6600,7 +6566,7 @@ export function AdminPage({
               </div>
 
               {/* BLUEPRINT TEMPLATES PRESETS DECK */}
-              <div className="space-y-3 bg-[#0d0d0e] border border-white/10 p-4">
+              <div className={`space-y-3 ${cardSurface} p-4`}>
                 <span className="text-[8px] uppercase tracking-widest text-white/45 font-bold font-mono block">
                   FAST BLUEPRINT TEMPLATE PRESETS (LOAD WITH 1 CLICK)
                 </span>

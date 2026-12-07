@@ -108,7 +108,7 @@ export interface Customer {
   totalSpend: number;
   ordersCount: number;
   tier: 'vip' | 'regular' | 'new' | 'admin';
-  role?: 'admin' | 'customer';
+  role?: 'owner' | 'manager' | 'staff' | 'customer';
   lastActiveAt: string;
   joinedAt: string;
   location: string;

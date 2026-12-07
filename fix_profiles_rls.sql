@@ -1,48 +1,57 @@
 -- =====================================================================
--- TCA PROFILE TABLE HARDENING & RLS REPAIR MIGRATION
+-- TCA PROFILE TABLE HARDENING & RLS LOCKDOWN (PHASE 1)
 -- =====================================================================
--- Run this script in your Supabase SQL Editor to allow new signups 
--- to successfully insert their profile records!
 
--- 1. Ensure the profiles table is fully provisioned with correct structure
-CREATE TABLE IF NOT EXISTS public.profiles (
-    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL,
-    location TEXT,
-    tier TEXT DEFAULT 'regular',
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
-);
+-- 1. Ensure the profiles table has role column
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'customer';
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'profiles_role_check'
+  ) THEN
+    ALTER TABLE public.profiles
+      ADD CONSTRAINT profiles_role_check
+      CHECK (role IN ('owner', 'manager', 'staff', 'customer'));
+  END IF;
+END $$;
 
 -- 2. Enable Row-Level Security (RLS)
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
--- 3. Clear any conflicting/stale policies
+-- 3. Clear any insecure/stale policies
 DROP POLICY IF EXISTS "Allow public read access to profiles" ON public.profiles;
 DROP POLICY IF EXISTS "Allow users to insert their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Allow users to update their own profile" ON public.profiles;
 DROP POLICY IF EXISTS "Allow admin all access to profiles" ON public.profiles;
+DROP POLICY IF EXISTS "Users can read own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
+DROP POLICY IF EXISTS "Admins can manage all profiles" ON public.profiles;
 
--- 4. Create robust, secure access policies
--- Allow anyone to read profiles (needed for storefront and public attributes)
-CREATE POLICY "Allow public read access to profiles" 
-ON public.profiles FOR SELECT 
-USING (true);
+-- 4. Strict RLS policies (no public read/write)
+CREATE POLICY "Users can read own profile"
+ON public.profiles FOR SELECT
+TO authenticated
+USING (auth.uid() = id OR public.is_admin());
 
--- Allow new signups to register their own profile (handles unconfirmed email sessions too)
-CREATE POLICY "Allow users to insert their own profile" 
-ON public.profiles FOR INSERT 
-WITH CHECK (true); -- Allows the client-side upsert to complete during registration
+CREATE POLICY "Users can insert own profile"
+ON public.profiles FOR INSERT
+TO authenticated
+WITH CHECK (auth.uid() = id AND role = 'customer');
 
--- Allow users to update their own profile details
-CREATE POLICY "Allow users to update their own profile" 
-ON public.profiles FOR UPDATE 
-USING (auth.uid() = id);
+CREATE POLICY "Users can update own profile"
+ON public.profiles FOR UPDATE
+TO authenticated
+USING (auth.uid() = id)
+WITH CHECK (
+  auth.uid() = id
+  AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+);
 
--- Allow authenticated admin users full access to profiles
-CREATE POLICY "Allow admin all access to profiles" 
-ON public.profiles FOR ALL 
-TO authenticated 
-USING (true) 
-WITH CHECK (true);
+CREATE POLICY "Admins can manage all profiles"
+ON public.profiles FOR ALL
+TO authenticated
+USING (public.is_admin())
+WITH CHECK (public.is_admin());

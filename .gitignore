@@ -56,3 +56,4 @@ supabase/
 
 # Gemini / AI workspace
 .gemini/
+.vercel

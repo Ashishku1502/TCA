@@ -1866,18 +1866,20 @@ export default function App() {
           const totalSpend = orderList ? orderList.reduce((sum: number, o: any) => sum + Number(o.total), 0) : 0;
           const ordersCount = orderList ? orderList.length : 0;
 
+          const resolvedRole: Customer['role'] =
+            (profile.role === 'owner' || profile.role === 'manager' || profile.role === 'staff' || profile.role === 'customer')
+              ? profile.role
+              : (profile.tier === 'admin' ? 'owner' : 'customer');
+          const isRoleAdmin = resolvedRole === 'owner' || resolvedRole === 'manager' || resolvedRole === 'staff' || profile.tier === 'admin';
+
           customerData = {
             id: profile.id,
             name: profile.name || fallbackName,
             email: profile.email || user.email || '',
             totalSpend,
             ordersCount,
-            tier: (profile.email && (
-              profile.email.toLowerCase() === 'teamaccelry@gmail.com' || 
-              profile.email.toLowerCase() === 'padala.rohit12@gmail.com' ||
-              profile.email.toLowerCase() === 'admin@tcablanks.com' ||
-              profile.email.toLowerCase() === 'admin@tcagarmentservices.com'
-            )) ? (profile.tier || 'admin') : 'regular',
+            tier: isRoleAdmin ? 'admin' : 'regular',
+            role: resolvedRole,
             lastActiveAt: new Date().toLocaleDateString(),
             joinedAt: profile.created_at ? new Date(profile.created_at).toLocaleDateString() : new Date().toLocaleDateString(),
             location: profile.location || 'Berlin, Germany',
