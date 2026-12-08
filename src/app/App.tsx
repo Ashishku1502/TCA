@@ -170,6 +170,38 @@ const mapModelExperimentToDb = (model: ABExperiment): any => ({
 
 // Storefront settings are loaded asynchronously from Supabase, with fallbacks defined in defaultImages.ts
 
+const isStaffRole = (r?: string | null) => r === 'owner' || r === 'manager' || r === 'staff';
+
+const NOTIF_SECRET_KEYS = [
+  'discordWebhookUrl', 'discordOrderWebhook', 'discordSizingWebhook',
+  'discordSupportWebhook', 'discordFulfillmentWebhook',
+] as const;
+
+const splitSecrets = (s: StoreSettings) => {
+  const np: any = { ...(s.notificationPreferences || {}) };
+  const an: any = { ...(s.analyticsSettings || {}) };
+  const secrets = {
+    id: 'global_config',
+    discord_webhook_url: np.discordWebhookUrl || null,
+    discord_order_webhook: np.discordOrderWebhook || null,
+    discord_sizing_webhook: np.discordSizingWebhook || null,
+    discord_support_webhook: np.discordSupportWebhook || null,
+    discord_fulfillment_webhook: np.discordFulfillmentWebhook || null,
+    meta_capi_token: an.metaCapiToken || null,
+    updated_at: new Date().toISOString(),
+  };
+  NOTIF_SECRET_KEYS.forEach((k) => delete np[k]);
+  delete an.metaCapiToken;
+  return { publicSettings: { ...s, notificationPreferences: np, analyticsSettings: an }, secrets };
+};
+
+const assertWrote = (res: { data: any; error: any }, label: string) => {
+  if (res.error) throw res.error;
+  if (!res.data || res.data.length === 0) {
+    throw new Error(`${label} was rejected by database permissions`);
+  }
+};
+
 export default function App() {
   const [currentPage, setCurrentPage] = useState<'home' | 'about' | 'services' | 'products' | 'wholesale' | 'faqs' | 'contact' | 'shipping' | 'product-detail' | 'admin' | 'profile' | 'checkout' | 'cart' | 'privacy' | 'terms' | 'refund' | 'cookie' | 'gdpr' | 'disclaimer' | 'buying-guide'>('home');
   const [adminActiveTab, setAdminActiveTab] = useState<'analytics' | 'inventory' | 'orders' | 'customers' | 'campaign' | 'leads' | 'settings' | 'inbox' | undefined>(undefined);
@@ -485,31 +517,10 @@ export default function App() {
   };
 
   const sendDiscordNotification = async (content: string, type: 'order' | 'sizing' | 'support' | 'fulfillment') => {
-    const prefs = storeSettings?.notificationPreferences;
-    const enableDiscord = prefs?.discord ?? false;
-    if (!enableDiscord) return;
-
-    let webhookUrl = "";
-    if (type === 'order') {
-      webhookUrl = prefs?.discordOrderWebhook || prefs?.discordWebhookUrl || "";
-    } else if (type === 'sizing') {
-      webhookUrl = prefs?.discordSizingWebhook || prefs?.discordWebhookUrl || "";
-    } else if (type === 'support') {
-      webhookUrl = prefs?.discordSupportWebhook || prefs?.discordWebhookUrl || "";
-    } else if (type === 'fulfillment') {
-      webhookUrl = prefs?.discordFulfillmentWebhook || prefs?.discordWebhookUrl || "";
-    }
-
-    if (webhookUrl) {
-      try {
-        await fetch(webhookUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ content })
-        });
-      } catch (err) {
-        console.warn(`Failed to send Discord alert webhook for type [${type}]:`, err);
-      }
+    try {
+      await supabase.functions.invoke('notify-discord', { body: { type, content } });
+    } catch (err) {
+      console.warn(`Discord alert failed [${type}]:`, err);
     }
   };
 
@@ -894,7 +905,7 @@ export default function App() {
               discount: Number(o.discount || 0),
               shipping: Number(o.shipping || 0),
               tax: Number(o.tax || 0),
-              status: o.tracking_number === 'CANCELLED' ? 'cancelled' : (o.status === 'pending_payment' ? 'pending' : o.status as any),
+              status: o.status === 'pending_payment' ? 'pending' : o.status as any,
               trackingNumber: o.tracking_number,
               shippingAddress: o.shipping_address,
               customerPhone: o.customer_phone,
@@ -1184,7 +1195,7 @@ export default function App() {
           discount: Number(newRecord.discount || 0),
           shipping: Number(newRecord.shipping || 0),
           tax: Number(newRecord.tax || 0),
-          status: newRecord.tracking_number === 'CANCELLED' ? 'cancelled' : (newRecord.status === 'pending_payment' ? 'pending' : newRecord.status),
+          status: newRecord.status === 'pending_payment' ? 'pending' : newRecord.status,
           trackingNumber: newRecord.tracking_number,
           shippingAddress: newRecord.shipping_address,
           customerPhone: newRecord.customer_phone,
@@ -1360,7 +1371,7 @@ export default function App() {
     // Fetch initial chat conversations
     let convQuery = supabase.from('conversations').select('*, profiles(name, email)');
     if (activeUser) {
-      if (activeUser.tier !== 'admin') {
+      if (!isStaffRole(activeUser.role)) {
         convQuery = convQuery.eq('customer_id', activeUser.id);
       }
     } else {
@@ -1509,8 +1520,8 @@ export default function App() {
             }
             
             const isForCurrentClient = currentClientConv && mapped.conversationId === currentClientConv.id;
-            const isIncomingForAdmin = currentActiveUser?.tier === 'admin' && !mapped.isFromAdmin;
-            const isIncomingForCustomer = currentActiveUser?.tier !== 'admin' && mapped.isFromAdmin && isForCurrentClient;
+            const isIncomingForAdmin = isStaffRole(currentActiveUser?.role) && !mapped.isFromAdmin;
+            const isIncomingForCustomer = !isStaffRole(currentActiveUser?.role) && mapped.isFromAdmin && isForCurrentClient;
             
             if (isIncomingForAdmin || isIncomingForCustomer) {
               toast.info('NEW INCOMING MESSAGE', {
@@ -1670,7 +1681,7 @@ export default function App() {
   // Self-heal: Seed recovery promo code if active user is an admin
   useEffect(() => {
     const seedRecoveryPromo = async () => {
-      if (!activeUser || activeUser.tier !== 'admin' || promoCodes.length === 0) return;
+      if (!activeUser || (activeUser.role !== 'owner' && activeUser.role !== 'manager') || promoCodes.length === 0) return;
       
       if (!promoCodes.some(p => p.code === 'VOID-RECOVERY-15')) {
         const recoveryPromo = {
@@ -1754,107 +1765,6 @@ export default function App() {
         console.warn('Failed to query profiles table:', profileErr);
       }
 
-      const isTester = user.email && (
-        user.email.toLowerCase() === 'teamaccelry@gmail.com' || 
-        user.email.toLowerCase() === 'padala.rohit12@gmail.com' ||
-        user.email.toLowerCase() === 'admin@tcablanks.com' ||
-        user.email.toLowerCase() === 'admin@tcagarmentservices.com'
-      );
-      if (isTester) {
-        if (!profile) {
-          try {
-            const { data: newProfile, error: insertErr } = await supabase
-              .from('profiles')
-              .insert({
-                id: user.id,
-                email: user.email,
-                name: user.user_metadata?.name || (user.email.toLowerCase() === 'teamaccelry@gmail.com' ? 'TCA Operations' : 'Rohit Padala'),
-                tier: 'admin',
-                location: 'Berlin, Germany',
-                wholesale_status: 'approved',
-                wholesale_discount: 0
-              })
-              .select()
-              .single();
-            if (!insertErr && newProfile) {
-              profile = newProfile;
-              toast.success('ADMIN PRIVILEGES GRANTED', { 
-                description: 'Profile created and elevated to admin tier.',
-                style: { fontFamily: "'Inter', sans-serif" }
-              });
-            } else {
-              console.warn('Failed to insert tester admin profile:', insertErr);
-            }
-          } catch (err) {
-            console.warn('Failed to insert tester admin profile:', err);
-          }
-        } else if (profile.tier !== 'admin') {
-          try {
-            const { error: updateErr } = await supabase
-              .from('profiles')
-              .update({ tier: 'admin' })
-              .eq('id', user.id);
-            if (!updateErr) {
-              profile.tier = 'admin';
-              toast.success('ADMIN PRIVILEGES GRANTED', { 
-                description: `Account ${user.email} elevated to admin tier.`,
-                style: { fontFamily: "'Inter', sans-serif" }
-              });
-            } else {
-              console.warn('Failed to elevate profile to admin:', updateErr);
-            }
-          } catch (err) {
-            console.warn('Failed to update profile tier:', err);
-          }
-        }
-
-        // Auto-demote all other profiles with admin tier to maintain strict single-admin integrity
-        try {
-          const { data: otherAdmins } = await supabase
-            .from('profiles')
-            .select('id, email')
-            .eq('tier', 'admin');
-
-          if (otherAdmins) {
-            for (const other of otherAdmins) {
-              const otherEmail = (other.email || '').toLowerCase();
-              if (
-                otherEmail !== 'teamaccelry@gmail.com' && 
-                otherEmail !== 'padala.rohit12@gmail.com' &&
-                otherEmail !== 'admin@tcablanks.com' &&
-                otherEmail !== 'admin@tcagarmentservices.com'
-              ) {
-                await supabase
-                  .from('profiles')
-                  .update({ tier: 'regular' })
-                  .eq('id', other.id);
-                console.log(`Successfully demoted other admin account: ${other.email}`);
-              }
-            }
-          }
-        } catch (demoteErr) {
-          console.warn('Failed to auto-demote other admin profiles:', demoteErr);
-        }
-      } else {
-        // Enforce strict B2B client single-admin policy: auto-demote non-tester profiles claiming admin tier
-        if (profile && profile.tier === 'admin') {
-          try {
-            await supabase
-              .from('profiles')
-              .update({ tier: 'regular' })
-              .eq('id', user.id);
-            profile.tier = 'regular';
-            toast.info('PROFILE SYNCHRONIZED', { 
-              description: 'Account tier updated to regular member.',
-              style: { fontFamily: "'Inter', sans-serif" }
-            });
-            console.log(`Demoted unauthorized admin account during sync: ${user.email}`);
-          } catch (err) {
-            console.warn('Failed to demote unauthorized admin profile:', err);
-          }
-        }
-      }
-
       if (profile) {
         try {
           // Fetch total spend and orders count
@@ -1867,10 +1777,10 @@ export default function App() {
           const ordersCount = orderList ? orderList.length : 0;
 
           const resolvedRole: Customer['role'] =
-            (profile.role === 'owner' || profile.role === 'manager' || profile.role === 'staff' || profile.role === 'customer')
+            (profile.role === 'owner' || profile.role === 'manager' || profile.role === 'staff')
               ? profile.role
-              : (profile.tier === 'admin' ? 'owner' : 'customer');
-          const isRoleAdmin = resolvedRole === 'owner' || resolvedRole === 'manager' || resolvedRole === 'staff' || profile.tier === 'admin';
+              : 'customer';
+          const isRoleAdmin = resolvedRole !== 'customer';
 
           customerData = {
             id: profile.id,
@@ -2215,12 +2125,8 @@ export default function App() {
 
   const handleUpdateOrderStatus = async (orderId: string, status: Order['status'], trackingNumber?: string | null): Promise<boolean> => {
     try {
-      let dbStatus = status === 'pending' ? 'pending_payment' : status;
-      let dbTrackingNumber = trackingNumber || null;
-      if (status === 'cancelled') {
-        dbStatus = 'pending_payment';
-        dbTrackingNumber = 'CANCELLED';
-      }
+      const dbStatus = status === 'pending' ? 'pending_payment' : status;
+      const dbTrackingNumber = trackingNumber || null;
       const { data, error } = await supabase
         .from('orders')
         .update({
@@ -2240,7 +2146,7 @@ export default function App() {
       setOrders(prev => prev.map(o => o.id === orderId ? {
         ...o,
         status: status,
-        trackingNumber: status === 'cancelled' ? 'CANCELLED' : (trackingNumber || null),
+        trackingNumber: trackingNumber || null,
         updatedAt: new Date().toLocaleDateString()
       } : o));
 
@@ -2366,11 +2272,8 @@ export default function App() {
   };
 
   const handleAddPromo = async (promo: PromoCode) => {
-    setPromoCodes(prev => [promo, ...prev]);
-    pushActivityLog('Promo Created', `${promo.code} activated (${promo.type === 'percentage' ? promo.value + '%' : promo.type === 'flat' ? '$' + promo.value : 'Free Shipping'})`, 'campaign');
-
     try {
-      await supabase.from('promos').insert({
+      assertWrote(await supabase.from('promos').insert({
         id: promo.id,
         code: promo.code,
         type: promo.type,
@@ -2380,110 +2283,114 @@ export default function App() {
         used_count: promo.usedCount,
         expires_at: promo.expiresAt,
         is_active: promo.isActive
-      });
-    } catch (err) {
-      console.warn('Failed to insert promo into database:', err);
+      }).select(), 'Promo create');
+      setPromoCodes(prev => [promo, ...prev]);
+      pushActivityLog('Promo Created', `${promo.code} activated (${promo.type === 'percentage' ? promo.value + '%' : promo.type === 'flat' ? '$' + promo.value : 'Free Shipping'})`, 'campaign');
+    } catch (err: any) {
+      toast.error('PROMO NOT SAVED', { description: err.message });
     }
   };
 
   const handleTogglePromo = async (promoId: string) => {
-    let toggledState = false;
-    setPromoCodes(prev => prev.map(p => {
-      if (p.id === promoId) {
-        toggledState = !p.isActive;
-        pushActivityLog('Promo Toggled', `${p.code} ${toggledState ? 'activated' : 'deactivated'}`, 'campaign');
-        return { ...p, isActive: toggledState };
-      }
-      return p;
-    }));
-
+    const promo = promoCodes.find(p => p.id === promoId);
+    if (!promo) return;
+    const next = !promo.isActive;
     try {
-      await supabase.from('promos').update({ is_active: toggledState }).eq('id', promoId);
-    } catch (err) {
-      console.warn('Failed to update promo toggle in database:', err);
+      assertWrote(await supabase.from('promos').update({ is_active: next }).eq('id', promoId).select(), 'Promo update');
+      setPromoCodes(prev => prev.map(p => (p.id === promoId ? { ...p, isActive: next } : p)));
+      pushActivityLog('Promo Toggled', `${promo.code} ${next ? 'activated' : 'deactivated'}`, 'campaign');
+    } catch (err: any) {
+      toast.error('PROMO NOT UPDATED', { description: err.message });
     }
   };
 
   const handleDeletePromo = async (promoId: string) => {
     const promo = promoCodes.find(p => p.id === promoId);
-    setPromoCodes(prev => prev.filter(p => p.id !== promoId));
-    pushActivityLog('Promo Deleted', `${promo?.code || promoId} permanently removed`, 'campaign');
-
     try {
-      await supabase.from('promos').delete().eq('id', promoId);
-    } catch (err) {
-      console.warn('Failed to delete promo from database:', err);
+      assertWrote(await supabase.from('promos').delete().eq('id', promoId).select(), 'Promo delete');
+      setPromoCodes(prev => prev.filter(p => p.id !== promoId));
+      pushActivityLog('Promo Deleted', `${promo?.code || promoId} permanently removed`, 'campaign');
+    } catch (err: any) {
+      toast.error('PROMO NOT DELETED', { description: err.message });
     }
   };
 
   const handleAddMediaAsset = async (asset: MediaAsset) => {
-    setMediaAssets(prev => [asset, ...prev]);
-    pushActivityLog('Media Uploaded', `${asset.name} added to library`, 'settings');
-
     try {
-      await supabase.from('media_assets').insert({
+      assertWrote(await supabase.from('media_assets').insert({
         id: asset.id,
         name: asset.name,
         url: asset.url,
         size: asset.size,
         type: asset.type,
         used_in: asset.usedIn
-      });
-    } catch (err) {
-      console.warn('Failed to insert media asset in database:', err);
+      }).select(), 'Media upload');
+      setMediaAssets(prev => [asset, ...prev]);
+      pushActivityLog('Media Uploaded', `${asset.name} added to library`, 'settings');
+    } catch (err: any) {
+      toast.error('MEDIA NOT SAVED', { description: err.message });
     }
   };
 
   const handleDeleteMediaAsset = async (assetId: string) => {
     const asset = mediaAssets.find(a => a.id === assetId);
-    setMediaAssets(prev => prev.filter(a => a.id !== assetId));
-    pushActivityLog('Media Deleted', `${asset?.name || assetId} removed from library`, 'settings');
-
     try {
-      await supabase.from('media_assets').delete().eq('id', assetId);
-    } catch (err) {
-      console.warn('Failed to delete media asset from database:', err);
+      assertWrote(await supabase.from('media_assets').delete().eq('id', assetId).select(), 'Media delete');
+      setMediaAssets(prev => prev.filter(a => a.id !== assetId));
+      pushActivityLog('Media Deleted', `${asset?.name || assetId} removed from library`, 'settings');
+    } catch (err: any) {
+      toast.error('MEDIA NOT DELETED', { description: err.message });
     }
   };
 
-  const handleUpdateStoreSettings = async (settings: StoreSettings) => {
-    setStoreSettings(settings);
-    try {
-      localStorage.setItem('tca_store_settings', JSON.stringify(settings));
-    } catch (e) {
-      console.warn("Failed to save store settings to localStorage:", e);
-    }
+  useEffect(() => {
+    if (activeUser?.role !== 'owner') return;
+    supabase.from('store_secrets').select('*').eq('id', 'global_config').maybeSingle()
+      .then(({ data }: any) => {
+        if (!data) return;
+        setStoreSettings(prev => ({
+          ...prev,
+          notificationPreferences: {
+            ...(prev.notificationPreferences as any),
+            discordWebhookUrl: data.discord_webhook_url ?? '',
+            discordOrderWebhook: data.discord_order_webhook ?? '',
+            discordSizingWebhook: data.discord_sizing_webhook ?? '',
+            discordSupportWebhook: data.discord_support_webhook ?? '',
+            discordFulfillmentWebhook: data.discord_fulfillment_webhook ?? '',
+          },
+          analyticsSettings: { ...(prev.analyticsSettings as any), metaCapiToken: data.meta_capi_token ?? '' },
+        }));
+      });
+  }, [activeUser?.id, activeUser?.role]);
 
+  const handleUpdateStoreSettings = async (settings: StoreSettings) => {
+    const { publicSettings, secrets } = splitSecrets(settings);
     try {
       const payload: any = {
         id: 'global_config',
-        store_name: settings.storeName,
-        store_logo: settings.storeLogo,
-        currency: settings.currency,
-        shipping_zones: settings.shippingZones || [],
-        tax_rate: settings.taxRate,
-        payment_gateways: settings.paymentGateways || [],
-        storefront_images: settings.storefrontImages || {},
-        birthday_discount: settings.birthdayDiscount || 15,
-        analytics_settings: settings.analyticsSettings || {},
+        store_name: publicSettings.storeName,
+        store_logo: publicSettings.storeLogo,
+        currency: publicSettings.currency,
+        shipping_zones: publicSettings.shippingZones || [],
+        tax_rate: publicSettings.taxRate,
+        payment_gateways: publicSettings.paymentGateways || [],
+        storefront_images: publicSettings.storefrontImages || {},
+        birthday_discount: publicSettings.birthdayDiscount || 15,
+        analytics_settings: publicSettings.analyticsSettings || {},
+        social_links: publicSettings.socialLinks || [],
+        wholesale_quantity_limit: publicSettings.wholesaleQuantityLimit || 50,
+        notification_preferences: publicSettings.notificationPreferences || {},
       };
 
-      const { error } = await supabase.from('store_settings').upsert({
-        ...payload,
-        social_links: settings.socialLinks || [],
-        wholesale_quantity_limit: settings.wholesaleQuantityLimit || 50,
-        notification_preferences: settings.notificationPreferences || {}
-      });
-
+      const { error } = await supabase.from('store_settings').upsert(payload);
       if (error) {
         if (
-          error.message?.includes('social_links') || 
-          error.message?.includes('wholesale_quantity_limit') || 
-          error.message?.includes('birthday_discount') || 
-          error.message?.includes('analytics_settings') || 
+          error.message?.includes('social_links') ||
+          error.message?.includes('wholesale_quantity_limit') ||
+          error.message?.includes('birthday_discount') ||
+          error.message?.includes('analytics_settings') ||
           error.code === 'PGRST204'
         ) {
-          console.warn('Supabase store_settings table missing schema columns. Retrying with compatible fallback payload.');
           const fallbackPayload = { ...payload };
           delete fallbackPayload.birthday_discount;
           delete fallbackPayload.analytics_settings;
@@ -2493,11 +2400,24 @@ export default function App() {
           throw error;
         }
       }
-    } catch (err) {
-      console.warn('Failed to upsert store settings to Supabase:', err);
-    }
 
-    pushActivityLog('Settings Updated', 'Store configuration saved', 'settings');
+      if (activeUser?.role === 'owner') {
+        const { error: secErr } = await supabase.from('store_secrets').upsert(secrets);
+        if (secErr) throw secErr;
+      }
+
+      setStoreSettings(settings);
+      try {
+        localStorage.setItem('tca_store_settings', JSON.stringify(publicSettings));
+      } catch (e) {
+        console.warn('Failed to save store settings to localStorage:', e);
+      }
+      pushActivityLog('Settings Updated', 'Store configuration saved', 'settings');
+      toast.success('SETTINGS SAVED');
+    } catch (err: any) {
+      console.error(err);
+      toast.error('SETTINGS NOT SAVED', { description: err.message || 'Permission denied or database error.' });
+    }
   };
 
   const handleSubmitWholesaleLicense = async (details: {
@@ -2514,27 +2434,26 @@ export default function App() {
     }
 
     try {
-      let wholesaleStatus: 'pending' | 'approved' = 'pending';
-      let wholesaleDiscount = 0;
-      let isAutoApproved = false;
+      const wholesaleStatus: 'pending' = 'pending';
+      const wholesaleDiscount = 0;
+      const isAutoApproved = false;
 
-      // Real-time VAT / Business Tax ID check
+      // Real-time VAT / Business Tax ID lookup (hint for admin review only)
+      let vatLooksValid = false;
       if (details.vatNumber) {
         const checkToast = toast.loading('VALIDATING TAX ID WITH HMRC/VIES REGISTRIES...');
         try {
-          const vatResult = await validateVatNumber(details.vatNumber);
+          vatLooksValid = (await validateVatNumber(details.vatNumber)).valid;
           toast.dismiss(checkToast);
-          if (vatResult.valid) {
-            wholesaleStatus = 'approved';
-            wholesaleDiscount = 25; // Standard 25% VIP B2B trade discount
-            isAutoApproved = true;
-            toast.success('BUSINESS REGISTRATION VERIFIED', {
-              description: `VAT validated successfully. Wholesale account auto-approved at 25% trade discount!`,
+          if (vatLooksValid) {
+            pushActivityLog('Wholesale VAT Verified', `${activeUser.email}: VAT ${details.vatNumber} looks valid. Ready for approval`, 'customer');
+            toast.info('TAX ID VERIFIED', {
+              description: 'VAT looks valid. Submitted for administrator approval.',
               style: { fontFamily: "'Inter', sans-serif" }
             });
           } else {
-            toast.warning('INVALID BUSINESS TAX RECORD', {
-              description: `HMRC/VIES lookup failed. Submitting trade profile for manual compliance audit.`,
+            toast.warning('BUSINESS TAX RECORD SUBMITTED', {
+              description: 'Submitting trade profile for administrator compliance audit.',
               style: { fontFamily: "'Inter', sans-serif" }
             });
           }
@@ -2663,10 +2582,8 @@ export default function App() {
       }
 
       await supabase.from('notifications').insert({
-        title: isAutoApproved ? 'Wholesale Account Approved' : 'Wholesale Application Received',
-        message: isAutoApproved
-          ? `Your trade credentials for ${details.companyName} have been verified. Welcome to our B2B program! 25% trade discount is active.`
-          : `Your trade credentials for ${details.companyName} (CRN: ${details.companyNumber}) have been received and are pending verification.`,
+        title: 'Wholesale Application Received',
+        message: `Your trade credentials for ${details.companyName} (CRN: ${details.companyNumber}) have been received and are pending verification.`,
         type: 'wholesale',
         user_id: activeUser.id
       });
@@ -2675,7 +2592,7 @@ export default function App() {
       try {
         await supabase.functions.invoke('send-invoice', {
           body: {
-            type: wholesaleStatus === 'approved' ? 'wholesale_approved' : 'wholesale_applied',
+            type: 'wholesale_applied',
             email: activeUser.email,
             name: activeUser.name,
             companyName: details.companyName,

@@ -457,27 +457,80 @@ export function AdminPage({
   const curTheme = ADMIN_THEMES.stealth;
   const cardSurface = `${curTheme.cardBg} border ${curTheme.accentBorderSubtle}`;
 
-  const resolveAdminRole = (profile: { role?: string | null; tier?: string | null } | null): 'owner' | 'manager' | 'staff' | null => {
+  const resolveAdminRole = (profile: { role?: string | null } | null): 'owner' | 'manager' | 'staff' | null => {
     const r = profile?.role?.toLowerCase();
-    if (r === 'owner' || r === 'manager' || r === 'staff') return r;
-    if (profile?.tier?.toLowerCase() === 'admin') return 'owner';
-    return null;
+    return r === 'owner' || r === 'manager' || r === 'staff' ? r : null;
+  };
+
+  type TabId = 'analytics' | 'inventory' | 'orders' | 'customers' | 'support' | 'campaign' | 'leads' | 'settings';
+  const ALL_ROLES = ['owner', 'manager', 'staff'] as const;
+  const TAB_ACCESS: Record<TabId, readonly ('owner' | 'manager' | 'staff')[]> = {
+    orders: ALL_ROLES,
+    customers: ALL_ROLES,
+    support: ALL_ROLES,
+    analytics: ['owner', 'manager'],
+    inventory: ['owner', 'manager'],
+    campaign: ['owner', 'manager'],
+    leads: ['owner', 'manager'],
+    settings: ['owner'],
+  };
+  const canAccess = (tab: TabId) => !!adminRole && TAB_ACCESS[tab].includes(adminRole);
+  const isManagerUp = adminRole === 'owner' || adminRole === 'manager';
+  const isOwner = adminRole === 'owner';
+
+  useEffect(() => {
+    if (adminRole && !canAccess(activeTab)) {
+      setActiveTab('orders');
+    }
+  }, [adminRole, activeTab]);
+
+  const startMfaEnroll = async () => {
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName: `TCA admin ${new Date().toISOString().slice(0, 10)}`,
+    });
+    if (error) {
+      const msg = error.message?.toLowerCase().includes('disabled')
+        ? 'Enable TOTP MFA in Supabase Dashboard -> Authentication -> Multi-Factor Authentication.'
+        : error.message;
+      toast.error('MFA SETUP FAILED', { description: msg });
+      return;
+    }
+    setMfaEnrollFactorId(data.id);
+    setMfaEnrollQr(data.totp.qr_code);
+  };
+
+  const confirmMfaEnroll = async () => {
+    if (!mfaEnrollFactorId) return;
+    const { error } = await supabase.auth.mfa.challengeAndVerify({
+      factorId: mfaEnrollFactorId,
+      code: mfaEnrollCode.trim(),
+    });
+    if (error) {
+      toast.error('INVALID CODE', { description: error.message });
+      return;
+    }
+    setMfaEnrolled(true);
+    setMfaEnrollQr(null);
+    setMfaEnrollFactorId(null);
+    setMfaEnrollCode('');
+    toast.success('MFA ENABLED');
   };
 
   const verifySessionAndMfa = async (userId: string, userEmail?: string) => {
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
-      .select('role, tier, email')
+      .select('role, email')
       .eq('id', userId)
       .single();
 
     if (profileError || !profile) {
-      return { authorized: false as const, role: null };
+      return { authorized: false as const, role: null, error: profileError?.message || 'Profile not found' };
     }
 
     const resolvedRole = resolveAdminRole(profile);
     if (!resolvedRole) {
-      return { authorized: false as const, role: null };
+      return { authorized: false as const, role: null, error: 'Account role is not owner, manager, or staff.' };
     }
 
     setAdminRole(resolvedRole);
@@ -599,7 +652,7 @@ export function AdminPage({
       if (!result.authorized) {
         await supabase.auth.signOut();
         toast.error('ACCESS RESTRICTED', {
-          description: 'This account does not have admin privileges. Redirecting to storefront.'
+          description: result.error || 'This account does not have admin privileges. Redirecting to storefront.'
         });
         onBackToHome();
         return;
@@ -1977,7 +2030,6 @@ export function AdminPage({
       const updated = { ...product, stock: newStock, hasChanges: true };
 
       await onEditProduct(updated);
-      await supabase.from('products').update({ stock: newStock }).eq('id', product.id);
 
       toast.success(`SKU ${product.id} UPDATED`, {
         description: `Warehouse stock adjusted to ${newStock} units.`
@@ -2172,6 +2224,60 @@ export function AdminPage({
     );
   }
 
+  if (isAdminAuthenticated && !mfaEnrolled) {
+    return (
+      <div className={`w-full min-h-screen ${curTheme.rootBg} flex items-center justify-center p-4 sm:p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden`}>
+        <div className="max-w-sm w-full border border-white/15 bg-[#0c0c0e] p-6 sm:p-8 space-y-5 text-white font-mono shadow-2xl">
+          <div className="space-y-2 text-center">
+            <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
+            <h2 className="text-sm font-bold uppercase tracking-widest">Secure your admin account</h2>
+            <p className="text-[11px] text-white/50 font-sans">
+              Two-factor authentication (TOTP) is required for all admin accounts.
+            </p>
+          </div>
+          {!mfaEnrollQr ? (
+            <button
+              type="button"
+              onClick={startMfaEnroll}
+              className="w-full bg-white text-black hover:bg-emerald-400 py-3 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+            >
+              Set up authenticator app
+            </button>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-[11px] text-white/60 font-sans">
+                Scan this QR code with Google Authenticator or 1Password, then enter the 6-digit code:
+              </p>
+              <img src={mfaEnrollQr} alt="Scan with your authenticator app" className="bg-white p-2 mx-auto w-48 h-48" />
+              <input
+                value={mfaEnrollCode}
+                onChange={(e) => setMfaEnrollCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="6-digit code"
+                inputMode="numeric"
+                maxLength={6}
+                className="w-full bg-black border border-white/20 p-2.5 text-center text-sm tracking-[0.3em] text-white focus:border-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={confirmMfaEnroll}
+                className="w-full bg-white text-black hover:bg-emerald-400 py-3 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                Verify and enable
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full text-center text-[11px] text-white/40 hover:text-white transition-colors pt-1 cursor-pointer"
+          >
+            Sign out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`w-full ${curTheme.rootBg} min-h-screen text-[#f4f4f0] font-['Outfit'] select-none relative transition-colors duration-500`}>
       {showGridBackdrop && (
@@ -2202,7 +2308,7 @@ export function AdminPage({
         {/* TABS CONTROLLER WITH THEME SELECTOR & DISCONNECT */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
           <div className={`flex flex-wrap border ${highContrastMode ? 'border-white/40' : 'border-white/10'} bg-black/40 p-1 w-full sm:w-auto gap-y-1`}>
-            {(['analytics', 'inventory', 'orders', 'customers', 'support', 'campaign', 'leads', 'settings'] as const).map((tab) => {
+            {(['analytics', 'inventory', 'orders', 'customers', 'support', 'campaign', 'leads', 'settings'] as const).filter(canAccess).map((tab) => {
               const badgeCount =
                 tab === 'orders' ? pendingOrdersCount :
                 tab === 'customers' ? pendingWholesaleCount :
@@ -2257,7 +2363,7 @@ export function AdminPage({
       <main className="max-w-[1440px] mx-auto px-6 sm:px-12 py-12 space-y-12">
 
         {/* TABS 1: CORE VISUAL ANALYTICS & SCARS TELEMETRY */}
-        {activeTab === 'analytics' && (
+        {activeTab === 'analytics' && canAccess('analytics') && (
           <div className="space-y-12 animate-fade-in">
 
             {/* KPI METRIC CARDS Grid */}
@@ -2663,7 +2769,7 @@ export function AdminPage({
         )}
 
         {/* TABS 2: PRODUCT INVENTORY CRUD MANAGER */}
-        {activeTab === 'inventory' && (
+        {activeTab === 'inventory' && canAccess('inventory') && (
           <div className="space-y-8 animate-fade-in">
 
             {/* Inventory Alerts & Sync Deck */}
@@ -2678,9 +2784,11 @@ export function AdminPage({
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <button
-                    onClick={async () => {
-                      toast.loading("ESTABLISHING CONNECTION TO INVENTORY SERVER...");
+                  {isOwner && (
+                    <button
+                      onClick={async () => {
+                        if (!window.confirm('Set stock to 500 for ALL products?')) return;
+                        toast.loading("ESTABLISHING CONNECTION TO INVENTORY SERVER...");
                       try {
                         const { data, error } = await supabase.from('products').select('id, name, public_data');
                         if (error) throw error;
@@ -2713,8 +2821,9 @@ export function AdminPage({
                     }}
                     className="bg-white text-black hover:bg-transparent hover:text-white border border-white px-4 py-2.5 text-[9px] font-mono font-extrabold uppercase tracking-widest transition-all cursor-pointer flex items-center gap-2"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" /> RUN INVENTORY STOCK SYNC
-                  </button>
+                      <RefreshCw className="w-3.5 h-3.5" /> RUN INVENTORY STOCK SYNC
+                    </button>
+                  )}
 
                   <button
                     onClick={async () => {
@@ -3139,14 +3248,16 @@ export function AdminPage({
                                 <Edit3 className="w-3 h-3" />
                               </button>
 
-                              {/* Delete */}
-                              <button
-                                onClick={() => setDeleteTargetId(product.id)}
-                                className="w-7 h-7 border border-red-900/40 text-red-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors"
-                                title="Purge product"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+                              {/* Delete (Owner only) */}
+                              {isOwner && (
+                                <button
+                                  onClick={() => setDeleteTargetId(product.id)}
+                                  className="w-7 h-7 border border-red-900/40 text-red-400 hover:bg-red-500 hover:text-white flex items-center justify-center transition-colors"
+                                  title="Purge product"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              )}
                             </div>
                           </td>
 
@@ -3696,23 +3807,25 @@ export function AdminPage({
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3 w-full md:w-auto font-mono text-[9px] font-bold uppercase select-none">
-                        <button
-                          onClick={() => handleWholesaleReject(cust)}
-                          className="px-4 py-2 bg-transparent border border-red-500/20 hover:border-red-500/50 text-red-400 hover:bg-red-500/5 transition-all text-center flex-grow md:flex-grow-0 cursor-pointer"
-                        >
-                          Decline Application
-                        </button>
-                        <button
-                          onClick={() => {
-                            setWholesaleApprovalTarget(cust);
-                            setWholesaleApprovalDiscount(15); // default
-                          }}
-                          className="px-4 py-2 bg-white text-black hover:bg-transparent hover:text-white border border-white transition-all text-center flex-grow md:flex-grow-0 cursor-pointer"
-                        >
-                          Approve Application
-                        </button>
-                      </div>
+                      {isManagerUp && (
+                        <div className="flex items-center gap-3 w-full md:w-auto font-mono text-[9px] font-bold uppercase select-none">
+                          <button
+                            onClick={() => handleWholesaleReject(cust)}
+                            className="px-4 py-2 bg-transparent border border-red-500/20 hover:border-red-500/50 text-red-400 hover:bg-red-500/5 transition-all text-center flex-grow md:flex-grow-0 cursor-pointer"
+                          >
+                            Decline Application
+                          </button>
+                          <button
+                            onClick={() => {
+                              setWholesaleApprovalTarget(cust);
+                              setWholesaleApprovalDiscount(15); // default
+                            }}
+                            className="px-4 py-2 bg-white text-black hover:bg-transparent hover:text-white border border-white transition-all text-center flex-grow md:flex-grow-0 cursor-pointer"
+                          >
+                            Approve Application
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -4106,7 +4219,7 @@ export function AdminPage({
         )}
 
         {/* TABS 5: PROMOTIONAL ENGINES & A/B EXPERIMENTAL SCHEMAS */}
-        {activeTab === 'campaign' && (
+        {activeTab === 'campaign' && canAccess('campaign') && (
           <div className="space-y-12 animate-fade-in">
 
             {/* Top row overrides: countdown and marquee */}
@@ -4664,7 +4777,7 @@ export function AdminPage({
         )}
 
         {/* TABS 4: LEADS REGISTRIES, SESSION FUNNELS & DATA */}
-        {activeTab === 'leads' && (
+        {activeTab === 'leads' && canAccess('leads') && (
           <div className="space-y-12 animate-fade-in">
 
             {/* HORIZONTAL CONVERSION PIPELINE STATS */}
@@ -5047,7 +5160,7 @@ export function AdminPage({
 
 
         {/* TABS 8: SYSTEM SETTINGS, MEDIA LIBRARY & OPERATIONAL AUDIT LOG */}
-        {activeTab === 'settings' && (
+        {activeTab === 'settings' && canAccess('settings') && (
           <div className="space-y-12 animate-fade-in">
 
             {/* ADMIN SECURITY, ROLE & MFA */}
