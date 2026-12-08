@@ -91,7 +91,7 @@ export interface Order {
   discount?: number;
   shipping?: number;
   tax?: number;
-  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled' | 'pending_b2b_approval' | 'approved' | 'rejected' | 'pending_payment' | 'processing';
+  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled' | 'refunded' | 'pending_b2b_approval' | 'approved' | 'rejected' | 'pending_payment' | 'processing';
   trackingNumber: string | null;
   shippingAddress: string;
   createdAt: string;

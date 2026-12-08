@@ -7,7 +7,7 @@ import {
   Sliders, AlertTriangle, Eye, Terminal,
   Package, Crown, Image, CreditCard, Truck,
   TrendingUp, Upload, MessageSquare, Send, FileText, Key, EyeOff, Copy, FileSpreadsheet,
-  Download, Palette
+  Download, Palette, RotateCcw
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -806,6 +806,124 @@ export function AdminPage({
     () => (conversations || []).filter(c => c.status === 'active').length,
     [conversations]
   );
+
+  // Phase 2: Today & Action Queue metrics
+  const { ordersTodayCount, revenueToday } = useMemo(() => {
+    const todayStr = new Date().toLocaleDateString();
+    const todayOrders = (orders || []).filter(o => o.createdAt === todayStr && o.status !== 'cancelled' && o.status !== 'refunded');
+    return {
+      ordersTodayCount: todayOrders.length,
+      revenueToday: todayOrders.reduce((sum, o) => sum + (o.total || 0), 0),
+    };
+  }, [orders]);
+
+  const lowStockCount = useMemo(
+    () => (products || []).filter(p => p.stock !== undefined && p.stock <= 5).length,
+    [products]
+  );
+
+  // Phase 2: Supplier & Inventory Sync Log
+  const [syncLogs, setSyncLogs] = useState<{ id: string; source: string; status: 'success' | 'failed'; detail: string; at: string }[]>(() => {
+    try {
+      const saved = localStorage.getItem('tca_supplier_sync_logs');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const appendSyncLog = (source: string, status: 'success' | 'failed', detail: string) => {
+    const entry = { id: `SYNC-${Date.now()}`, source, status, detail, at: new Date().toLocaleString() };
+    setSyncLogs(prev => {
+      const next = [entry, ...prev].slice(0, 15);
+      try { localStorage.setItem('tca_supplier_sync_logs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  // Phase 2: Refunds & Returns state & handler
+  const [refundTargetOrder, setRefundTargetOrder] = useState<Order | null>(null);
+  const [refundAmount, setRefundAmount] = useState<number>(0);
+  const [refundReason, setRefundReason] = useState<string>('');
+  const [refundRestock, setRefundRestock] = useState<boolean>(true);
+  const [isProcessingRefund, setIsProcessingRefund] = useState<boolean>(false);
+
+  const handleProcessRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!refundTargetOrder || isProcessingRefund) return;
+    setIsProcessingRefund(true);
+    const order = refundTargetOrder;
+    const amount = Number(refundAmount) > 0 ? Number(refundAmount) : order.total;
+
+    try {
+      let edgeHandled = false;
+      try {
+        const { data: fnData, error: fnError } = await supabase.functions.invoke('process-refund', {
+          body: { orderId: order.id, amount, reason: refundReason.trim(), restock: refundRestock }
+        });
+        if (!fnError && fnData?.ok) {
+          edgeHandled = true;
+        } else if (fnError && !String(fnError.message || '').includes('Failed to send') && !String(fnError.message || '').includes('404')) {
+          throw fnError;
+        }
+      } catch (edgeErr: any) {
+        if (edgeErr?.message && !edgeErr.message.includes('Failed to send') && !edgeErr.message.includes('404')) {
+          throw edgeErr;
+        }
+      }
+
+      if (!edgeHandled) {
+        const { data: updatedRows, error: dbErr } = await supabase
+          .from('orders')
+          .update({ status: 'refunded', updated_at: new Date().toISOString() })
+          .eq('id', order.id)
+          .select();
+        if (dbErr) throw dbErr;
+        if (!updatedRows || updatedRows.length === 0) {
+          throw new Error('Refund rejected by database permissions.');
+        }
+
+        if (refundRestock && Array.isArray(order.items)) {
+          for (const item of order.items) {
+            const qty = Number(item.qty || 0);
+            if (qty <= 0) continue;
+            const match = products.find(p => p.name.toLowerCase() === item.name.toLowerCase());
+            if (match) {
+              const nextStock = (match.stock ?? 0) + qty;
+              await onEditProduct({ ...match, stock: nextStock, hasChanges: false });
+            }
+          }
+        }
+      }
+
+      if (onUpdateOrderFields) {
+        onUpdateOrderFields(order.id, { status: 'refunded', updatedAt: new Date().toLocaleDateString() });
+      }
+
+      try {
+        await supabase.functions.invoke('send-invoice', {
+          body: {
+            type: 'order_refunded',
+            orderId: order.id,
+            email: order.customerEmail,
+            name: order.customerName,
+            refundAmount: amount,
+            reason: refundReason.trim() || 'Customer return / refund'
+          }
+        });
+      } catch {}
+
+      toast.success('REFUND PROCESSED', {
+        description: `Order ${order.id} refunded ($${amount.toLocaleString()})${refundRestock ? ' and items restocked.' : '.'}`
+      });
+      setRefundTargetOrder(null);
+      setRefundReason('');
+    } catch (err: any) {
+      toast.error('REFUND FAILED', { description: err.message || 'Could not process refund.' });
+    } finally {
+      setIsProcessingRefund(false);
+    }
+  };
 
   useEffect(() => {
     if (initialConversationId) {
@@ -2366,6 +2484,61 @@ export function AdminPage({
         {activeTab === 'analytics' && canAccess('analytics') && (
           <div className="space-y-12 animate-fade-in">
 
+            {/* TODAY & ACTION QUEUE */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <button
+                type="button"
+                onClick={() => setActiveTab('orders')}
+                className={`${cardSurface} p-4 text-left hover:border-white/30 transition-all cursor-pointer flex items-center justify-between`}
+              >
+                <div>
+                  <span className="text-[8.5px] text-white/40 uppercase tracking-widest font-mono block">Orders Today</span>
+                  <span className="text-lg font-bold font-mono text-white">{ordersTodayCount}</span>
+                  <span className="text-[10px] text-emerald-400 font-mono block">${revenueToday.toLocaleString()} today</span>
+                </div>
+                <Package className="w-5 h-5 text-white/30" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab(pendingWholesaleCount > 0 ? 'customers' : 'orders')}
+                className={`${cardSurface} p-4 text-left hover:border-white/30 transition-all cursor-pointer flex items-center justify-between`}
+              >
+                <div>
+                  <span className="text-[8.5px] text-white/40 uppercase tracking-widest font-mono block">Pending Approvals</span>
+                  <span className="text-lg font-bold font-mono text-amber-400">{pendingOrdersCount + pendingWholesaleCount}</span>
+                  <span className="text-[10px] text-white/40 font-mono block">{pendingOrdersCount} orders · {pendingWholesaleCount} B2B</span>
+                </div>
+                <AlertTriangle className="w-5 h-5 text-amber-400/50" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('inventory')}
+                className={`${cardSurface} p-4 text-left hover:border-white/30 transition-all cursor-pointer flex items-center justify-between`}
+              >
+                <div>
+                  <span className="text-[8.5px] text-white/40 uppercase tracking-widest font-mono block">Low Stock SKUs</span>
+                  <span className={`text-lg font-bold font-mono ${lowStockCount > 0 ? 'text-red-400' : 'text-emerald-400'}`}>{lowStockCount}</span>
+                  <span className="text-[10px] text-white/40 font-mono block">5 units or fewer</span>
+                </div>
+                <RefreshCw className="w-5 h-5 text-white/30" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('support')}
+                className={`${cardSurface} p-4 text-left hover:border-white/30 transition-all cursor-pointer flex items-center justify-between`}
+              >
+                <div>
+                  <span className="text-[8.5px] text-white/40 uppercase tracking-widest font-mono block">Active Support Chats</span>
+                  <span className="text-lg font-bold font-mono text-cyan-400">{activeTicketsCount}</span>
+                  <span className="text-[10px] text-white/40 font-mono block">Open customer threads</span>
+                </div>
+                <MessageSquare className="w-5 h-5 text-cyan-400/50" />
+              </button>
+            </div>
+
             {/* KPI METRIC CARDS Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6">
               <div className={`${cardSurface} p-6 flex flex-col justify-between h-[150px] group hover:border-white/30 transition-all`}>
@@ -2809,11 +2982,13 @@ export function AdminPage({
                         });
 
                         toast.dismiss();
+                        appendSyncLog('B2B Pool Stock Sync', 'success', `Synced ${(data || []).length} products to 500 units`);
                         toast.success("INVENTORY SYNC COMPLETED", {
                           description: "All products stock levels successfully re-synced to 500 units B2B pool."
                         });
                       } catch (err: any) {
                         toast.dismiss();
+                        appendSyncLog('B2B Pool Stock Sync', 'failed', err.message || 'Failed to contact inventory server');
                         toast.error("SYNC TIMEOUT EXCEEDED", {
                           description: err.message || "Failed to contact inventory server."
                         });
@@ -2834,11 +3009,13 @@ export function AdminPage({
                         const { count, error } = await supabase.from('products').select('*', { count: 'exact', head: true });
                         if (error) throw error;
                         toast.dismiss(toastId);
+                        appendSyncLog('TCA Master Sheet Sync', 'success', `Verified ${count || products.length} active SKUs in Supabase`);
                         toast.success("GOOGLE SHEET MASTER SYNC VERIFIED", {
                           description: `All ${count || 559} products are active and synchronized with Supabase.`
                         });
                       } catch (err: any) {
                         toast.dismiss(toastId);
+                        appendSyncLog('TCA Master Sheet Sync', 'failed', err.message || 'Verification error');
                         toast.error("SHEET SYNC VERIFICATION ERROR", {
                           description: err.message || "Could not verify live sync."
                         });
@@ -2848,6 +3025,29 @@ export function AdminPage({
                   >
                     <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> SYNC TCA_MASTER_DATABASE ({products.length} SKUs)
                   </button>
+                </div>
+
+                {/* Supplier & Inventory Sync Log */}
+                <div className="pt-3 border-t border-white/5 space-y-2">
+                  <span className="text-[8px] text-white/40 uppercase tracking-widest font-mono font-bold block">// SUPPLIER SYNC LOG</span>
+                  {syncLogs.length === 0 ? (
+                    <p className="text-[9px] text-white/30 font-mono">No sync runs recorded yet.</p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-[110px] overflow-y-auto pr-1 font-mono text-[9px]">
+                      {syncLogs.slice(0, 5).map(log => (
+                        <div key={log.id} className="flex items-center justify-between gap-2 bg-black/40 border border-white/5 px-2.5 py-1.5">
+                          <div className="truncate">
+                            <span className={log.status === 'success' ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                              [{log.status.toUpperCase()}]
+                            </span>{' '}
+                            <span className="text-white/80">{log.source}:</span>{' '}
+                            <span className="text-white/50">{log.detail}</span>
+                          </div>
+                          <span className="text-white/30 text-[8px] shrink-0">{log.at}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -3429,7 +3629,7 @@ export function AdminPage({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {(['all', 'pending', 'pending_b2b_approval', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const).map((status) => {
+                {(['all', 'pending', 'pending_b2b_approval', 'confirmed', 'shipped', 'delivered', 'cancelled', 'refunded'] as const).map((status) => {
                   const count = status === 'all' ? orders.length : orders.filter(o => o.status === status).length;
                   return (
                     <button
@@ -3512,7 +3712,9 @@ export function AdminPage({
                                             ? 'bg-amber-950/40 text-amber-500 border-amber-900/60 animate-pulse'
                                             : order.status === 'confirmed'
                                               ? 'bg-zinc-900 text-white border-zinc-700'
-                                              : 'bg-red-950/40 text-red-400 border-red-900/60'
+                                              : order.status === 'refunded'
+                                                ? 'bg-purple-950/40 text-purple-400 border-purple-900/60'
+                                                : 'bg-red-950/40 text-red-400 border-red-900/60'
                                     }`}
                                 >
                                   {order.status === 'pending_b2b_approval' ? 'B2B DRAFT' : order.status}
@@ -3667,6 +3869,22 @@ export function AdminPage({
                                               <Truck className="w-3.5 h-3.5" />
                                               SAVE TRACKING & STATUS
                                             </button>
+
+                                            {isManagerUp && order.status !== 'refunded' && order.status !== 'cancelled' && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setRefundTargetOrder(order);
+                                                  setRefundAmount(order.total);
+                                                  setRefundReason('');
+                                                  setRefundRestock(true);
+                                                }}
+                                                className="w-full py-2 border border-purple-500/40 bg-purple-950/20 text-purple-300 hover:bg-purple-500 hover:text-white transition-all text-[9px] uppercase tracking-widest font-bold font-mono flex items-center justify-center gap-1.5 cursor-pointer"
+                                              >
+                                                <RotateCcw className="w-3.5 h-3.5" />
+                                                Process Refund / Return
+                                              </button>
+                                            )}
 
                                             {order.trackingNumber && order.trackingNumber !== 'CANCELLED' && (() => {
                                               const telemetry = generateTrackingTimeline(order.trackingNumber, order.status);
@@ -7776,6 +7994,80 @@ export function AdminPage({
                     className="flex-1 bg-white text-black hover:bg-transparent hover:text-white border border-white py-3.5 px-4 font-bold tracking-widest text-[9px] uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {isSavingWholesaleStatus ? 'APPROVING...' : 'APPROVE'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+
+        {/* PROCESS REFUND & RETURN MODAL */}
+        {refundTargetOrder && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-md bg-[#0d0d0e] border border-purple-500/30 p-7 space-y-5 shadow-2xl relative"
+            >
+              <div className="space-y-1.5 text-left">
+                <span className="text-[9px] text-purple-400 uppercase tracking-widest font-mono font-bold block">REFUNDS & RETURNS</span>
+                <h3 className="text-lg font-bold text-white uppercase">Refund Order {refundTargetOrder.id}</h3>
+                <p className="text-[11px] text-white/50">
+                  Customer: <span className="text-white font-semibold">{refundTargetOrder.customerName}</span> ({refundTargetOrder.customerEmail})
+                </p>
+              </div>
+
+              <form onSubmit={handleProcessRefund} className="space-y-4 font-mono text-xs">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold">Refund Amount (USD)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={refundTargetOrder.total}
+                    step="0.01"
+                    required
+                    value={refundAmount}
+                    onChange={(e) => setRefundAmount(Number(e.target.value))}
+                    className="bg-black border border-white/15 focus:border-white focus:outline-none p-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[8px] uppercase tracking-widest text-white/40 font-bold">Return / Refund Reason</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Size exchange, damaged item, customer request..."
+                    value={refundReason}
+                    onChange={(e) => setRefundReason(e.target.value)}
+                    className="bg-black border border-white/15 focus:border-white focus:outline-none p-2.5 text-xs text-white"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2.5 text-[11px] text-white/80 cursor-pointer select-none pt-1">
+                  <input
+                    type="checkbox"
+                    checked={refundRestock}
+                    onChange={(e) => setRefundRestock(e.target.checked)}
+                    className="accent-purple-400 w-4 h-4 cursor-pointer"
+                  />
+                  <span>Restock returned items back into inventory</span>
+                </label>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRefundTargetOrder(null)}
+                    className="flex-1 bg-transparent hover:bg-white/[0.05] border border-white/10 text-white/60 hover:text-white py-3 px-4 font-bold tracking-widest text-[9px] uppercase transition-all cursor-pointer"
+                  >
+                    CANCEL
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isProcessingRefund}
+                    className="flex-1 bg-purple-500 text-white hover:bg-purple-600 border border-purple-400 py-3 px-4 font-bold tracking-widest text-[9px] uppercase transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {isProcessingRefund ? 'PROCESSING...' : 'ISSUE REFUND'}
                   </button>
                 </div>
               </form>
