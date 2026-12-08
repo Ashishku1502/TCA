@@ -1788,8 +1788,36 @@ export function AdminPage({
     }
   }, [storeSettings]);
 
-  // Activity Log local states
+  // Activity Log & DB Audit Log local states
   const [logCategoryFilter, setLogCategoryFilter] = useState<'all' | ActivityLogEntry['category']>('all');
+  const [auditLogMode, setAuditLogMode] = useState<'activity' | 'db_audit'>('activity');
+  const [dbAuditLogs, setDbAuditLogs] = useState<any[]>([]);
+  const [loadingDbAudit, setLoadingDbAudit] = useState(false);
+
+  const fetchDbAuditLogs = async () => {
+    if (!isOwner) return;
+    setLoadingDbAudit(true);
+    try {
+      const { data, error } = await supabase
+        .from('audit_log')
+        .select('*')
+        .order('id', { ascending: false })
+        .limit(50);
+      if (!error && data) {
+        setDbAuditLogs(data);
+      }
+    } catch (err) {
+      console.warn('Failed to fetch audit_log:', err);
+    } finally {
+      setLoadingDbAudit(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'settings' && isOwner && auditLogMode === 'db_audit') {
+      fetchDbAuditLogs();
+    }
+  }, [activeTab, isOwner, auditLogMode]);
 
   // Computed total net order revenue (excluding cancelled orders)
   const activeOrders = useMemo(() => {
@@ -5957,62 +5985,120 @@ export function AdminPage({
                 </div>
               </div>
 
-              {/* Column 3: Operational Activity Log Terminal (4 Columns) */}
+              {/* Column 3: Operational Activity Log & DB Audit Terminal (4 Columns) */}
               <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 space-y-6`}>
-                <div>
-                  <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">REAL-TIME OPERATIONAL RELAY</span>
-                  <h4 className="text-lg uppercase font-bold tracking-wider">Audit Security Log</h4>
-                </div>
-
-                {/* Audit category filter row */}
-                <div className="flex flex-wrap gap-1.5 border-b border-white/5 pb-4">
-                  {(['all', 'product', 'order', 'campaign', 'customer', 'system', 'settings'] as const).map((cat) => (
-                    <button
-                      key={cat}
-                      onClick={() => setLogCategoryFilter(cat)}
-                      className={`px-2 py-1 text-[8px] uppercase tracking-wider font-extrabold border transition-all ${logCategoryFilter === cat
-                          ? 'bg-white text-black border-white'
-                          : 'bg-black/40 text-white/40 border-white/5 hover:text-white hover:border-white/20'
-                        }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Operations Terminal scrolling log */}
-                <div className="w-full bg-black border border-white/10 p-4 h-[510px] overflow-y-auto font-mono text-[9px] sm:text-[10px] space-y-3.5 scrollbar-thin select-text">
-                  {(activityLog || [])
-                    .filter(log => logCategoryFilter === 'all' || log.category === logCategoryFilter)
-                    .slice(0, 100) // Capping to 100 newest items
-                    .map((log) => {
-                      const colorClass =
-                        log.category === 'order' ? 'text-emerald-400' :
-                          log.category === 'campaign' ? 'text-amber-500' :
-                            log.category === 'product' ? 'text-blue-400' :
-                              log.category === 'customer' ? 'text-purple-400' :
-                                log.category === 'settings' ? 'text-cyan-400' : 'text-white/40';
-
-                      return (
-                        <div key={log.id} className="leading-relaxed border-b border-white/[0.02] pb-2">
-                          <div className="flex justify-between items-center text-[8px] text-white/30 mb-1 select-none font-mono uppercase">
-                            <span>{log.timestamp}</span>
-                            <span className={`${colorClass} font-bold`}>[ {log.category} ]</span>
-                          </div>
-                          <div>
-                            <span className="text-[#a3a3a3] select-none">&gt;</span> <span className="text-white uppercase font-semibold">{log.action}:</span>{' '}
-                            <span className="text-white/60 leading-normal lowercase font-light">{log.detail}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                  {activityLog.length === 0 && (
-                    <div className="text-center py-16 text-white/20 uppercase tracking-[0.2em] font-mono select-none">
-                      Zero operational security broadcasts recorded.
+                <div className="flex justify-between items-start gap-2">
+                  <div>
+                    <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">REAL-TIME OPERATIONAL RELAY</span>
+                    <h4 className="text-lg uppercase font-bold tracking-wider">Audit Security Log</h4>
+                  </div>
+                  {isOwner && (
+                    <div className="flex border border-white/15 bg-black/50 text-[8px] font-mono uppercase">
+                      <button
+                        type="button"
+                        onClick={() => setAuditLogMode('activity')}
+                        className={`px-2 py-1 cursor-pointer ${auditLogMode === 'activity' ? 'bg-white text-black font-bold' : 'text-white/50 hover:text-white'}`}
+                      >
+                        Activity
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAuditLogMode('db_audit')}
+                        className={`px-2 py-1 cursor-pointer ${auditLogMode === 'db_audit' ? 'bg-emerald-400 text-black font-bold' : 'text-white/50 hover:text-white'}`}
+                      >
+                        DB Audit
+                      </button>
                     </div>
                   )}
                 </div>
+
+                {auditLogMode === 'db_audit' && isOwner ? (
+                  <>
+                    <div className="flex justify-between items-center border-b border-white/5 pb-4">
+                      <span className="text-[9px] font-mono text-emerald-400 uppercase">Trigger-Recorded Changes</span>
+                      <button
+                        type="button"
+                        onClick={fetchDbAuditLogs}
+                        className="px-2 py-1 border border-white/15 text-[8px] font-mono uppercase text-white/70 hover:text-white cursor-pointer flex items-center gap-1"
+                      >
+                        <RefreshCw className={`w-3 h-3 ${loadingDbAudit ? 'animate-spin' : ''}`} /> Refresh
+                      </button>
+                    </div>
+                    <div className="w-full bg-black border border-white/10 p-4 h-[510px] overflow-y-auto font-mono text-[9px] sm:text-[10px] space-y-3.5 scrollbar-thin select-text">
+                      {dbAuditLogs.length === 0 ? (
+                        <div className="text-center py-16 text-white/25 uppercase tracking-[0.15em]">
+                          {loadingDbAudit ? 'Loading audit_log...' : 'No database audit records found.'}
+                        </div>
+                      ) : (
+                        dbAuditLogs.map((row) => (
+                          <div key={row.id} className="leading-relaxed border-b border-white/[0.04] pb-2.5">
+                            <div className="flex justify-between items-center text-[8px] text-white/40 mb-1">
+                              <span>{new Date(row.at || row.created_at).toLocaleString()}</span>
+                              <span className={`font-bold uppercase ${row.operation === 'DELETE' ? 'text-red-400' : row.operation === 'INSERT' ? 'text-emerald-400' : 'text-amber-400'}`}>
+                                [{row.operation}] {row.table_name}
+                              </span>
+                            </div>
+                            <div className="text-[9px] text-white/80">
+                              ID: <span className="text-white font-bold">{row.record_id || '—'}</span> • Role: <span className="text-cyan-400 uppercase">{row.user_role || 'system'}</span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Audit category filter row */}
+                    <div className="flex flex-wrap gap-1.5 border-b border-white/5 pb-4">
+                      {(['all', 'product', 'order', 'campaign', 'customer', 'system', 'settings'] as const).map((cat) => (
+                        <button
+                          key={cat}
+                          onClick={() => setLogCategoryFilter(cat)}
+                          className={`px-2 py-1 text-[8px] uppercase tracking-wider font-extrabold border transition-all ${logCategoryFilter === cat
+                              ? 'bg-white text-black border-white'
+                              : 'bg-black/40 text-white/40 border-white/5 hover:text-white hover:border-white/20'
+                            }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Operations Terminal scrolling log */}
+                    <div className="w-full bg-black border border-white/10 p-4 h-[510px] overflow-y-auto font-mono text-[9px] sm:text-[10px] space-y-3.5 scrollbar-thin select-text">
+                      {(activityLog || [])
+                        .filter(log => logCategoryFilter === 'all' || log.category === logCategoryFilter)
+                        .slice(0, 100) // Capping to 100 newest items
+                        .map((log) => {
+                          const colorClass =
+                            log.category === 'order' ? 'text-emerald-400' :
+                              log.category === 'campaign' ? 'text-amber-500' :
+                                log.category === 'product' ? 'text-blue-400' :
+                                  log.category === 'customer' ? 'text-purple-400' :
+                                    log.category === 'settings' ? 'text-cyan-400' : 'text-white/40';
+
+                          return (
+                            <div key={log.id} className="leading-relaxed border-b border-white/[0.02] pb-2">
+                              <div className="flex justify-between items-center text-[8px] text-white/30 mb-1 select-none font-mono uppercase">
+                                <span>{log.timestamp}</span>
+                                <span className={`${colorClass} font-bold`}>[ {log.category} ]</span>
+                              </div>
+                              <div>
+                                <span className="text-[#a3a3a3] select-none">&gt;</span> <span className="text-white uppercase font-semibold">{log.action}:</span>{' '}
+                                <span className="text-white/60 leading-normal lowercase font-light">{log.detail}</span>
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                      {activityLog.length === 0 && (
+                        <div className="text-center py-16 text-white/20 uppercase tracking-[0.2em] font-mono select-none">
+                          Zero operational security broadcasts recorded.
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
 
             </div>
