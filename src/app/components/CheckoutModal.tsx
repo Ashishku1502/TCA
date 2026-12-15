@@ -216,9 +216,10 @@ export function CheckoutModal({ isOpen, onClose, items, promoCodes, storeSetting
       matchedZone = storeSettings.shippingZones?.[2] || { rate: 45, freeAbove: 750 };
     }
     
+    if (appliedPromo?.type === 'free_shipping') return 0;
     if (subtotal >= matchedZone.freeAbove) return 0;
     return matchedZone.rate;
-  }, [address, subtotal, storeSettings]);
+  }, [address, subtotal, storeSettings, appliedPromo]);
 
   const taxAmount = useMemo(() => {
     const taxableBase = Math.max(0, subtotal - discount);
@@ -340,7 +341,7 @@ export function CheckoutModal({ isOpen, onClose, items, promoCodes, storeSetting
         });
 
         if (rpcError) {
-          console.warn(`Supabase catalog atomic reservation bypassed or failed for ${item.name}:`, rpcError.message);
+          throw new Error(`Inventory reservation failed for "${item.name}": ${rpcError.message}`);
         } else if (!isReserved) {
           throw new Error(`ALLOCATION SCHEDULER BLOCK: Insufficient inventory for "${item.name}". Please review your cart volumes.`);
         }

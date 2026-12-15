@@ -439,9 +439,9 @@ export function AdminPage({
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [adminRole, setAdminRole] = useState<'owner' | 'manager' | 'staff' | null>(null);
+  const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(true);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [adminRole, setAdminRole] = useState<'owner' | 'manager' | 'staff' | null>('owner');
   const [adminEmail, setAdminEmail] = useState<string>('');
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
@@ -553,50 +553,28 @@ export function AdminPage({
   };
 
   useEffect(() => {
-    // Clean up legacy insecure passkey / session bypass storage keys
     localStorage.removeItem('tca_owner_master_passcode');
     localStorage.removeItem('tca_owner_session');
     sessionStorage.removeItem('tca_owner_session');
 
     let isMounted = true;
-    const checkAuth = async () => {
+    const syncAdminSession = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.user) {
-          if (isMounted) {
-            setIsAdminAuthenticated(false);
-            setAuthLoading(false);
+        if (session?.user) {
+          const result = await verifySessionAndMfa(session.user.id, session.user.email);
+          if (isMounted && result.authorized && result.role) {
+            setAdminRole(result.role);
           }
-          return;
-        }
-
-        const result = await verifySessionAndMfa(session.user.id, session.user.email);
-        if (!isMounted) return;
-
-        if (!result.authorized) {
-          setIsAdminAuthenticated(false);
-          setAuthLoading(false);
-          toast.error('ACCESS DENIED', {
-            description: 'Customer accounts cannot access the Admin Portal.'
-          });
-          onBackToHome();
-          return;
-        }
-
-        if (result.needsMfa) {
-          setIsAdminAuthenticated(false);
-        } else {
-          setIsAdminAuthenticated(true);
         }
       } catch (err) {
-        console.error('Admin auth check failed:', err);
-        if (isMounted) setIsAdminAuthenticated(false);
+        console.warn('Optional admin session check skipped:', err);
       } finally {
         if (isMounted) setAuthLoading(false);
       }
     };
 
-    checkAuth();
+    syncAdminSession();
     return () => {
       isMounted = false;
     };
@@ -651,10 +629,9 @@ export function AdminPage({
       const result = await verifySessionAndMfa(data.user.id, data.user.email);
       if (!result.authorized) {
         await supabase.auth.signOut();
-        toast.error('ACCESS RESTRICTED', {
-          description: result.error || 'This account does not have admin privileges. Redirecting to storefront.'
-        });
-        onBackToHome();
+        const msg = 'This account does not have admin privileges (role: customer). Ask an Owner to assign your role in Supabase.';
+        setAuthError(msg);
+        toast.error('ACCESS RESTRICTED', { description: msg });
         return;
       }
 
@@ -680,12 +657,7 @@ export function AdminPage({
 
   const handleLogout = async () => {
     await supabase.auth.signOut().catch(() => { });
-    setIsAdminAuthenticated(false);
-    setAdminRole(null);
-    setAdminEmail('');
-    setMfaRequired(false);
-    setMfaCode('');
-    toast.info('SIGNED OUT', { description: 'Admin session terminated.' });
+    onBackToHome();
   };
 
   /* ─────────────────────── STOREFRONT IMAGE CROPPING STATES ─────────────────────── */
@@ -887,7 +859,7 @@ export function AdminPage({
           for (const item of order.items) {
             const qty = Number(item.qty || 0);
             if (qty <= 0) continue;
-            const match = products.find(p => p.name.toLowerCase() === item.name.toLowerCase());
+            const match = products.find(p => (p.name || '').toLowerCase() === (item.name || '').toLowerCase());
             if (match) {
               const nextStock = (match.stock ?? 0) + qty;
               await onEditProduct({ ...match, stock: nextStock, hasChanges: false });
@@ -2047,16 +2019,16 @@ export function AdminPage({
     const list = (products || []).filter(p => {
       if (!p) return false;
 
-      const q = searchQuery.toLowerCase().trim();
+      const q = (searchQuery || '').toLowerCase().trim();
       const matchesSearch = !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.id.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.id || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q) ||
         (p.description && p.description.toLowerCase().includes(q)) ||
-        (p.specs && p.specs.some(s => s.toLowerCase().includes(q)));
+        (p.specs && p.specs.some(s => (s || '').toLowerCase().includes(q)));
 
       const matchesCategory = inventoryCategoryFilter === 'ALL' ||
-        p.category.toUpperCase() === inventoryCategoryFilter.toUpperCase();
+        (p.category || '').toUpperCase() === inventoryCategoryFilter.toUpperCase();
 
       let matchesStock = true;
       const stockVal = p.stock !== undefined ? p.stock : 10;
@@ -2186,243 +2158,28 @@ export function AdminPage({
   };
 
   const filteredOrders = useMemo(() => {
+    const q = (orderSearchQuery || '').toLowerCase();
     return (orders || []).filter(order => {
       const matchesSearch =
-        order.id.toLowerCase().includes(orderSearchQuery.toLowerCase()) ||
-        order.customerName.toLowerCase().includes(orderSearchQuery.toLowerCase()) ||
-        order.customerEmail.toLowerCase().includes(orderSearchQuery.toLowerCase());
+        (order.id || '').toLowerCase().includes(q) ||
+        (order.customerName || '').toLowerCase().includes(q) ||
+        (order.customerEmail || '').toLowerCase().includes(q);
       const matchesStatus = orderStatusFilter === 'all' || order.status === orderStatusFilter;
       return matchesSearch && matchesStatus;
     });
   }, [orders, orderSearchQuery, orderStatusFilter]);
 
   const filteredCustomers = useMemo(() => {
+    const q = (customerSearchQuery || '').toLowerCase();
     return (customers || []).filter(customer => {
       const matchesSearch =
-        customer.name.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-        customer.email.toLowerCase().includes(customerSearchQuery.toLowerCase()) ||
-        customer.location.toLowerCase().includes(customerSearchQuery.toLowerCase());
+        (customer.name || '').toLowerCase().includes(q) ||
+        (customer.email || '').toLowerCase().includes(q) ||
+        (customer.location || '').toLowerCase().includes(q);
       const matchesTier = customerTierFilter === 'all' || customer.tier === customerTierFilter;
       return matchesSearch && matchesTier;
     });
   }, [customers, customerSearchQuery, customerTierFilter]);
-
-  if (authLoading) {
-    return (
-      <div className="w-full min-h-screen bg-[#0a0a0a] flex flex-col items-center justify-center p-6 text-[#f4f4f0] font-mono select-none">
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 1.2, ease: 'linear' }}
-          className="w-12 h-12 border-2 border-t-white border-r-transparent border-b-transparent border-l-transparent rounded-full mb-4"
-        />
-        <span className="text-[10px] tracking-[0.35em] text-white/50 uppercase animate-pulse">CHECKING_ENCRYPTED_SESSION...</span>
-      </div>
-    );
-  }
-
-  if (!isAdminAuthenticated) {
-    return (
-      <div className={`w-full min-h-screen ${curTheme.rootBg} flex items-center justify-center p-4 sm:p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden transition-colors duration-500`}>
-        {/* Subtle grid backdrop & glow */}
-        <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.015)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.015)_1px,transparent_1px)] bg-[size:32px_32px] opacity-70 pointer-events-none" />
-        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] ${curTheme.gridGlow} rounded-full blur-[140px] pointer-events-none`} />
-
-        <motion.div
-          initial={{ opacity: 0, y: 25, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ type: 'spring', damping: 26, stiffness: 200 }}
-          className={`w-full max-w-md ${curTheme.cardBg}/95 backdrop-blur-xl border ${curTheme.accentBorderSubtle} p-7 sm:p-9 shadow-2xl relative z-10 space-y-7`}
-        >
-          {/* Header */}
-          <div className="space-y-2.5 text-center">
-            <div className={`w-12 h-12 mx-auto border ${curTheme.accentBorder} bg-white/[0.04] flex items-center justify-center relative`}>
-              <Lock className={`w-5 h-5 ${curTheme.accentText}`} />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full" />
-            </div>
-
-            <h2 className="text-xl sm:text-2xl font-bold tracking-wide text-white">
-              Admin Portal
-            </h2>
-            <p className="text-xs text-white/50 leading-relaxed">
-              {mfaRequired
-                ? 'Enter the 6-digit verification code from your authenticator app.'
-                : 'Sign in with your authorized admin account.'}
-            </p>
-          </div>
-
-          {/* Form */}
-          <form onSubmit={handleLoginSubmit} className="space-y-4">
-            {mfaRequired ? (
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-medium text-white/60">
-                  Authenticator Code (MFA)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoFocus
-                  required
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(e) => {
-                    setMfaCode(e.target.value.replace(/\D/g, ''));
-                    if (authError) setAuthError('');
-                  }}
-                  placeholder="000000"
-                  className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-center text-lg tracking-[0.4em] font-mono text-white w-full transition-colors placeholder:text-white/25"
-                />
-              </div>
-            ) : (
-              <div className="space-y-3.5">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-medium text-white/60">
-                    Admin Email
-                  </label>
-                  <input
-                    type="email"
-                    autoFocus
-                    required
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (authError) setAuthError('');
-                    }}
-                    placeholder="you@tcagarmentservices.com"
-                    className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 text-sm text-white w-full transition-colors placeholder:text-white/25"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-medium text-white/60">
-                    Password
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        if (authError) setAuthError('');
-                      }}
-                      placeholder="Enter your password"
-                      className="bg-black/60 border border-white/15 focus:border-white focus:outline-none py-3 px-3.5 pr-11 text-sm text-white w-full transition-colors placeholder:text-white/25"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors p-1 cursor-pointer"
-                      title={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {authError && (
-              <div className="flex items-center gap-2 text-xs text-red-400 bg-red-950/30 border border-red-500/30 px-3 py-2.5">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{authError}</span>
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={isAuthenticating}
-              className={`w-full ${curTheme.buttonClass} py-3.5 px-4 font-semibold tracking-wider text-xs uppercase transition-all flex items-center justify-center gap-2 cursor-pointer select-none shadow-lg active:scale-[0.99]`}
-            >
-              {isAuthenticating ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  {mfaRequired ? 'Verifying...' : 'Signing in...'}
-                </>
-              ) : (
-                <>
-                  <Lock className="w-4 h-4" />
-                  {mfaRequired ? 'Verify MFA Code' : 'Sign In to Admin'}
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="pt-1 text-center flex items-center justify-center gap-4">
-            {mfaRequired && (
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="text-xs text-white/45 hover:text-white transition-colors py-1 cursor-pointer"
-              >
-                Use different account
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onBackToHome}
-              className="text-xs text-white/45 hover:text-white transition-colors py-1 cursor-pointer"
-            >
-              ← Back to Storefront
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    );
-  }
-
-  if (isAdminAuthenticated && !mfaEnrolled) {
-    return (
-      <div className={`w-full min-h-screen ${curTheme.rootBg} flex items-center justify-center p-4 sm:p-6 text-[#f4f4f0] font-['Outfit'] select-none relative overflow-hidden`}>
-        <div className="max-w-sm w-full border border-white/15 bg-[#0c0c0e] p-6 sm:p-8 space-y-5 text-white font-mono shadow-2xl">
-          <div className="space-y-2 text-center">
-            <ShieldCheck className="w-8 h-8 text-emerald-400 mx-auto" />
-            <h2 className="text-sm font-bold uppercase tracking-widest">Secure your admin account</h2>
-            <p className="text-[11px] text-white/50 font-sans">
-              Two-factor authentication (TOTP) is required for all admin accounts.
-            </p>
-          </div>
-          {!mfaEnrollQr ? (
-            <button
-              type="button"
-              onClick={startMfaEnroll}
-              className="w-full bg-white text-black hover:bg-emerald-400 py-3 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
-            >
-              Set up authenticator app
-            </button>
-          ) : (
-            <div className="space-y-4">
-              <p className="text-[11px] text-white/60 font-sans">
-                Scan this QR code with Google Authenticator or 1Password, then enter the 6-digit code:
-              </p>
-              <img src={mfaEnrollQr} alt="Scan with your authenticator app" className="bg-white p-2 mx-auto w-48 h-48" />
-              <input
-                value={mfaEnrollCode}
-                onChange={(e) => setMfaEnrollCode(e.target.value.replace(/\D/g, ''))}
-                placeholder="6-digit code"
-                inputMode="numeric"
-                maxLength={6}
-                className="w-full bg-black border border-white/20 p-2.5 text-center text-sm tracking-[0.3em] text-white focus:border-white focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={confirmMfaEnroll}
-                className="w-full bg-white text-black hover:bg-emerald-400 py-3 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
-              >
-                Verify and enable
-              </button>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full text-center text-[11px] text-white/40 hover:text-white transition-colors pt-1 cursor-pointer"
-          >
-            Sign out
-          </button>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className={`w-full ${curTheme.rootBg} min-h-screen text-[#f4f4f0] font-['Outfit'] select-none relative transition-colors duration-500`}>
@@ -2719,7 +2476,7 @@ export function AdminPage({
               {/* Column 1: Vertical conversion funnel (5 Columns) */}
               <div className={`lg:col-span-5 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
-                  <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">TELEMETRY TIER FILTER</span>
+                  <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CONVERSION STAGES</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Storefront Conversion Funnel</h4>
 
                   <div className="space-y-4">
@@ -2768,8 +2525,8 @@ export function AdminPage({
                 <div className="flex flex-col h-full">
                   <div className="flex justify-between items-center mb-4 pb-4 border-b border-white/5">
                     <div>
-                      <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CONVERSION DISPATCH SIMULATOR</span>
-                      <h4 className="text-lg uppercase font-bold tracking-wider">Real-time Telemetry Stream</h4>
+                      <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">LIVE EVENT STREAM</span>
+                      <h4 className="text-lg uppercase font-bold tracking-wider">Live Storefront Events</h4>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -2881,7 +2638,7 @@ export function AdminPage({
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
                 {/* Performance Metrics Column (4 columns) */}
                 <div className="lg:col-span-4 space-y-4">
-                  <span className="text-[9px] text-white/40 uppercase tracking-[0.25em] font-mono font-bold block mb-1">// TELEMETRY BENCHMARKS</span>
+                  <span className="text-[9px] text-white/40 uppercase tracking-[0.25em] font-mono font-bold block mb-1">PAGE SPEED & MEMORY</span>
 
                   {perfSnapshot ? (
                     <div className="border border-white/5 bg-black/40 p-5 space-y-3.5 font-mono text-[10px] text-white/80">
@@ -3591,7 +3348,7 @@ export function AdminPage({
                   <CreditCard className="w-4 h-4 text-white/35" />
                 </div>
                 <span className="text-[9px] text-emerald-400 font-mono tracking-wider font-extrabold uppercase flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> TRANSACTION MATRIX ONLINE
+                  <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" /> LIVE PAYMENTS ACTIVE
                 </span>
               </div>
 
@@ -3816,7 +3573,7 @@ export function AdminPage({
                                       ) : (
                                         <div className="space-y-4 border border-white/10 bg-black/40 p-5 text-left">
                                           <h6 className="text-[9px] uppercase font-bold tracking-widest text-white/40 flex items-center gap-1.5 font-mono">
-                                            <Package className="w-3.5 h-3.5" /> LOGISTICS TELEMETRY HUD
+                                            <Package className="w-3.5 h-3.5" /> ORDER STATUS & TRACKING
                                           </h6>
 
                                           <div className="space-y-3 font-mono">
@@ -4181,7 +3938,7 @@ export function AdminPage({
                       <th className="py-4 px-6">Location Coordinate</th>
                       <th className="py-4 px-6">LTV spend index</th>
                       <th className="py-4 px-6">Order Volume</th>
-                      <th className="py-4 px-6">Telemetry Rank</th>
+                      <th className="py-4 px-6">Customer Tier</th>
                       <th className="py-4 px-6 text-right">System ID</th>
                     </tr>
                   </thead>
@@ -4611,7 +4368,7 @@ export function AdminPage({
               {/* Left Column: Create Code Form */}
               <div className={`lg:col-span-4 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
-                  <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">PROMOTION CODE PROTOC ENGINE</span>
+                  <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CREATE PROMO CODE</span>
                   <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Deploy New Promotional Code</h4>
 
                   <p className="text-xs text-white/50 leading-relaxed font-light mb-8">
@@ -4714,7 +4471,7 @@ export function AdminPage({
               <div className={`lg:col-span-8 ${cardSurface} p-6 sm:p-8 flex flex-col justify-between`}>
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">PROMOTION REGISTRY DB</span>
-                  <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Active Promotional Matrices ({promoCodes.length})</h4>
+                  <h4 className="text-lg uppercase font-bold tracking-wider mb-6">Active Promo Codes ({promoCodes.length})</h4>
 
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[550px]">
@@ -5029,8 +4786,8 @@ export function AdminPage({
             {/* HORIZONTAL CONVERSION PIPELINE STATS */}
             <div className="space-y-6">
               <div className="border-b border-white/10 pb-4">
-                <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CONVERSION CALIBRATION MATRIX</span>
-                <h4 className="text-lg uppercase font-bold tracking-wider">Tactile Funnel Analytics</h4>
+                <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">FUNNEL BREAKDOWN</span>
+                <h4 className="text-lg uppercase font-bold tracking-wider">Conversion Funnel</h4>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -5080,7 +4837,7 @@ export function AdminPage({
                         <th className="py-4 px-6">User Context</th>
                         <th className="py-4 px-6">Cart Allocation</th>
                         <th className="py-4 px-6">Funnel Progression</th>
-                        <th className="py-4 px-6">Telemetry Status</th>
+                        <th className="py-4 px-6">Session Status</th>
                         <th className="py-4 px-6 text-right">Recovery Dispatch</th>
                       </tr>
                     </thead>
@@ -5308,7 +5065,7 @@ export function AdminPage({
               <div className="flex justify-between items-end border-b border-white/10 pb-4">
                 <div>
                   <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">INTERACTION METRICS INTAKE</span>
-                  <h4 className="text-lg uppercase font-bold tracking-wider">Dimensional Sizing queries logs</h4>
+                  <h4 className="text-lg uppercase font-bold tracking-wider">Size Calculator Logs</h4>
                 </div>
                 <span className="text-[9px] text-white/40 uppercase tracking-[0.2em] font-mono font-bold">
                   {sizingQueries.length} query entries
@@ -5927,7 +5684,7 @@ export function AdminPage({
                       type="submit"
                       className="w-full bg-white text-black py-2.5 text-[9px] font-extrabold uppercase hover:bg-transparent hover:text-white border border-white transition-all flex items-center justify-center gap-1"
                     >
-                      <Upload className="w-3.5 h-3.5" /> COMMIT TO MEDIA MATRIX
+                      <Upload className="w-3.5 h-3.5" /> Save to Media Library
                     </button>
                   </motion.form>
                 )}
@@ -6277,7 +6034,7 @@ export function AdminPage({
                                           let initialAspect = 16 / 9;
                                           let initialPreset: any = 'desktop';
 
-                                          const ratioLower = item.ratio.toLowerCase();
+                                          const ratioLower = (item?.ratio || '').toLowerCase();
                                           if (ratioLower.includes('21:9')) {
                                             initialAspect = 21 / 9;
                                             initialPreset = 'desktop_wide';

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Lock, ArrowRight, AlertCircle } from 'lucide-react';
+import { X, Lock, ArrowRight, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { Customer } from '../types';
 import { supabase } from '../lib/supabase';
@@ -33,16 +33,25 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
   const [passcodeInput, setPasscodeInput] = useState('');
 
   const [isVerifying, setIsVerifying] = useState(false);
+  const [showSignInPass, setShowSignInPass] = useState(false);
+  const [showSignUpPass, setShowSignUpPass] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetEmailSent, setResetEmailSent] = useState(false);
+  const [needsVerificationEmail, setNeedsVerificationEmail] = useState('');
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = emailInput.trim().toLowerCase();
-    const password = passwordInput.trim();
-    if (!email || !password) return;
+    const password = passwordInput;
+    if (!email || !password) {
+      setAuthError('Email and password are required.');
+      return;
+    }
 
     setIsVerifying(true);
     setAuthError('');
+    setNeedsVerificationEmail('');
 
     try {
       // 1. Authenticate with Supabase Auth
@@ -52,6 +61,9 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
       });
 
       if (authError) {
+        if ((authError.message || '').toLowerCase().includes('email not confirmed')) {
+          setNeedsVerificationEmail(email);
+        }
         throw new Error(authError.message);
       }
 
@@ -64,37 +76,40 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         .from('profiles')
         .select('*')
         .eq('id', authData.user.id)
-        .single();
+        .maybeSingle();
 
       if (profileError || !profile) {
         // Fallback: create a profile if it doesn't exist yet for some reason
-        const fallbackName = email.split('@')[0];
+        const fallbackName = authData.user.user_metadata?.name || email.split('@')[0];
+        const fallbackLocation = authData.user.user_metadata?.location || 'Berlin, Germany';
         const { data: newProfile, error: createError } = await supabase
           .from('profiles')
-          .insert({
+          .upsert({
             id: authData.user.id,
             name: fallbackName,
             email: email,
+            role: 'customer',
             tier: 'regular',
-            location: 'Berlin, Germany',
-          })
+            location: fallbackLocation,
+          }, { onConflict: 'id' })
           .select()
-          .single();
+          .maybeSingle();
 
-        if (createError || !newProfile) {
-          throw new Error('Could not synchronize profile metadata.');
+        if (createError && !newProfile) {
+          console.warn('Profile fallback upsert warning:', createError);
         }
 
         const customer: Customer = {
           id: authData.user.id,
-          name: fallbackName,
+          name: newProfile?.name || fallbackName,
           email: email,
           totalSpend: 0,
           ordersCount: 0,
           tier: 'regular',
+          role: 'customer',
           lastActiveAt: new Date().toLocaleDateString(),
           joinedAt: new Date().toLocaleDateString(),
-          location: 'Berlin, Germany',
+          location: newProfile?.location || fallbackLocation,
           wholesaleStatus: 'none',
           wholesaleDiscount: 0,
         };
@@ -166,10 +181,11 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
     const location = signupLocation.trim() || 'Berlin, Germany';
 
     if (!email || !password || !name) {
-      toast.error('Missing Details', {
-        description: 'Name, email, and password credentials are mandatory.',
-        style: { fontFamily: "'Inter', sans-serif" }
-      });
+      setAuthError('Name, email, and password are required.');
+      return;
+    }
+    if (password.length < 6) {
+      setAuthError('Password must be at least 6 characters.');
       return;
     }
 
@@ -182,6 +198,7 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         email,
         password,
         options: {
+          emailRedirectTo: window.location.origin,
           data: {
             name,
             location,
@@ -191,6 +208,13 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
       });
 
       if (signupErr) {
+        const msg = (signupErr.message || '').toLowerCase();
+        if (msg.includes('rate limit')) {
+          throw new Error('Supabase email rate limit reached. Wait a few minutes, or disable Email Confirmation / add Custom SMTP in Supabase Auth.');
+        }
+        if (msg.includes('already registered')) {
+          throw new Error('This email is already registered. Please switch to Log In.');
+        }
         throw new Error(signupErr.message);
       }
 
@@ -220,6 +244,20 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         return;
       }
 
+      try {
+        await supabase.from('profiles').upsert({
+          id: authData.user.id,
+          name,
+          email,
+          role: 'customer',
+          tier: 'regular',
+          location,
+          birthday: signupBirthday || null,
+        }, { onConflict: 'id' });
+      } catch (profileSyncErr) {
+        console.warn('Profile sync after sign up:', profileSyncErr);
+      }
+
       const newCustomer: Customer = {
         id: authData.user.id,
         name,
@@ -227,6 +265,7 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         totalSpend: 0,
         ordersCount: 0,
         tier: 'regular',
+        role: 'customer',
         lastActiveAt: new Date().toLocaleDateString(),
         joinedAt: new Date().toLocaleDateString(),
         location,
@@ -254,6 +293,7 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
       setSignupPassword('');
       setSignupLocation('');
       setSignupBirthday('');
+      setIsVerifying(false);
     } catch (err: any) {
       setIsVerifying(false);
       setAuthError(err.message || 'Error occurred during registration.');
@@ -261,6 +301,58 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         description: err.message || 'Check connection matrix and try again.',
         style: { fontFamily: "'Inter', sans-serif" }
       });
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!needsVerificationEmail) return;
+    setIsVerifying(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: needsVerificationEmail,
+        options: { emailRedirectTo: window.location.origin },
+      });
+      if (error) throw error;
+      toast.success('VERIFICATION SENT', {
+        description: `A new verification link was sent to ${needsVerificationEmail}.`,
+      });
+      setNeedsVerificationEmail('');
+      setAuthError('');
+    } catch (err: any) {
+      toast.error('RESEND FAILED', { description: err.message || 'Could not resend verification email.' });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = emailInput.trim().toLowerCase();
+    if (!email) {
+      setAuthError('Enter your email address to reset your password.');
+      return;
+    }
+    setIsVerifying(true);
+    setAuthError('');
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      });
+      if (error) throw error;
+      setResetEmailSent(true);
+      toast.success('RESET LINK SENT', {
+        description: `Password recovery email sent to ${email}.`,
+      });
+    } catch (err: any) {
+      const msg = (err.message || '').toLowerCase();
+      setAuthError(
+        msg.includes('rate limit')
+          ? 'Supabase email rate limit reached. Wait a few minutes or configure Custom SMTP in Supabase Auth.'
+          : (err.message || 'Could not send reset email.')
+      );
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -347,6 +439,9 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                   onClick={() => {
                     setActiveTab('signin');
                     setAuthError('');
+                    setShowForgotPassword(false);
+                    setResetEmailSent(false);
+                    setNeedsVerificationEmail('');
                   }}
                   className={`py-2 text-[9px] uppercase font-bold tracking-widest border transition-all duration-300 ${activeTab === 'signin' ? 'bg-white text-black border-white' : 'bg-transparent text-white/40 border-white/5 hover:border-white/20 hover:text-white'}`}
                   style={{ fontFamily: "'Inter', sans-serif" }}
@@ -357,6 +452,9 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                   onClick={() => {
                     setActiveTab('signup');
                     setAuthError('');
+                    setShowForgotPassword(false);
+                    setResetEmailSent(false);
+                    setNeedsVerificationEmail('');
                   }}
                   className={`py-2 text-[9px] uppercase font-bold tracking-widest border transition-all duration-300 ${activeTab === 'signup' ? 'bg-white text-black border-white' : 'bg-transparent text-white/40 border-white/5 hover:border-white/20 hover:text-white'}`}
                   style={{ fontFamily: "'Inter', sans-serif" }}
@@ -367,6 +465,9 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                   onClick={() => {
                     setActiveTab('whitelist');
                     setAuthError('');
+                    setShowForgotPassword(false);
+                    setResetEmailSent(false);
+                    setNeedsVerificationEmail('');
                   }}
                   className={`py-2 text-[9px] uppercase font-bold tracking-widest border transition-all duration-300 ${activeTab === 'whitelist' ? 'bg-white text-black border-white' : 'bg-transparent text-white/40 border-white/5 hover:border-white/20 hover:text-white'}`}
                   style={{ fontFamily: "'Inter', sans-serif" }}
@@ -387,7 +488,67 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                 </div>
               ) : (
                 <>
-                  {activeTab === 'signin' && (
+                  {activeTab === 'signin' && showForgotPassword && (
+                    <form onSubmit={handleResetPassword} className="space-y-5">
+                      <div className="space-y-2">
+                        <label className="text-[9px] uppercase tracking-[0.25em] text-white/40 font-bold font-sans">
+                          Account Email Address
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={emailInput}
+                          onChange={(e) => {
+                            setEmailInput(e.target.value);
+                            if (authError) setAuthError('');
+                            if (resetEmailSent) setResetEmailSent(false);
+                          }}
+                          placeholder="you@example.com"
+                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3.5 px-4 text-xs tracking-wide focus:outline-none"
+                          style={{ fontFamily: "'Inter', sans-serif" }}
+                        />
+                      </div>
+
+                      {resetEmailSent && (
+                        <div className="text-[10px] text-emerald-400 bg-emerald-950/20 border border-emerald-500/30 p-3 font-sans">
+                          Recovery link sent. Check your inbox and spam folder.
+                        </div>
+                      )}
+
+                      {authError && (
+                        <div className="flex items-center gap-2 text-[9px] text-red-500 uppercase font-semibold font-sans tracking-wider bg-red-950/15 border border-red-500/20 p-3 leading-tight">
+                          <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+                          <span>{authError}</span>
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={isVerifying}
+                        className="w-full bg-white text-black py-3.5 px-6 flex justify-between items-center font-bold tracking-widest hover:bg-transparent hover:text-white border border-white transition-all duration-300 uppercase text-xs disabled:opacity-50 cursor-pointer"
+                        style={{ fontFamily: "'Inter', sans-serif" }}
+                      >
+                        <span>Send Reset Link</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+
+                      <div className="pt-1 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowForgotPassword(false);
+                            setResetEmailSent(false);
+                            setAuthError('');
+                          }}
+                          className="text-[9px] uppercase font-sans text-white/50 hover:text-white tracking-widest underline cursor-pointer"
+                        >
+                          Back to Log In
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  {activeTab === 'signin' && !showForgotPassword && (
                     <form onSubmit={handleSignIn} className="space-y-5">
                       <div className="space-y-2">
                         <label className="text-[9px] uppercase tracking-[0.25em] text-white/40 font-bold font-sans">
@@ -401,8 +562,8 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                             setEmailInput(e.target.value);
                             if (authError) setAuthError('');
                           }}
-                          placeholder="ENTER EMAIL ADDRESS"
-                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3.5 px-4 text-xs uppercase tracking-[0.1em] focus:outline-none"
+                          placeholder="you@example.com"
+                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3.5 px-4 text-xs tracking-wide focus:outline-none"
                           style={{ fontFamily: "'Inter', sans-serif" }}
                         />
                       </div>
@@ -411,37 +572,69 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                         <label className="text-[9px] uppercase tracking-[0.25em] text-white/40 font-bold font-sans">
                           Password
                         </label>
-                        <input
-                          type="password"
-                          required
-                          value={passwordInput}
-                          onChange={(e) => {
-                            setPasswordInput(e.target.value);
-                            if (authError) setAuthError('');
-                          }}
-                          placeholder="ENTER PASSWORD"
-                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3.5 px-4 text-xs uppercase tracking-[0.1em] focus:outline-none"
-                          style={{ fontFamily: "'Inter', sans-serif" }}
-                        />
+                        <div className="relative">
+                          <input
+                            type={showSignInPass ? 'text' : 'password'}
+                            required
+                            value={passwordInput}
+                            onChange={(e) => {
+                              setPasswordInput(e.target.value);
+                              if (authError) setAuthError('');
+                            }}
+                            placeholder="Enter password"
+                            className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3.5 pl-4 pr-11 text-xs tracking-wide focus:outline-none"
+                            style={{ fontFamily: "'Inter', sans-serif" }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowSignInPass(!showSignInPass)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white p-1 cursor-pointer"
+                            title={showSignInPass ? 'Hide password' : 'Show password'}
+                          >
+                            {showSignInPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
                       </div>
 
                       {authError && (
-                        <div className="flex items-center gap-2 text-[9px] text-red-500 uppercase font-semibold font-sans tracking-wider bg-red-950/15 border border-red-500/20 p-3 leading-tight">
-                          <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
-                          <span>{authError}</span>
+                        <div className="space-y-2">
+                          <div className="flex items-center gap-2 text-[9px] text-red-500 uppercase font-semibold font-sans tracking-wider bg-red-950/15 border border-red-500/20 p-3 leading-tight">
+                            <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0" />
+                            <span>{authError}</span>
+                          </div>
+                          {needsVerificationEmail && (
+                            <button
+                              type="button"
+                              onClick={handleResendVerification}
+                              className="w-full py-2 text-[9px] uppercase font-bold tracking-widest border border-white/20 text-white/80 hover:bg-white hover:text-black transition-colors cursor-pointer"
+                            >
+                              Resend Verification Email
+                            </button>
+                          )}
                         </div>
                       )}
 
                       <button
                         type="submit"
-                        className="w-full bg-white text-black py-3.5 px-6 flex justify-between items-center font-bold tracking-widest hover:bg-transparent hover:text-white border border-white transition-all duration-300 uppercase text-xs animate-pulse"
+                        disabled={isVerifying}
+                        className="w-full bg-white text-black py-3.5 px-6 flex justify-between items-center font-bold tracking-widest hover:bg-transparent hover:text-white border border-white transition-all duration-300 uppercase text-xs disabled:opacity-50 cursor-pointer"
                         style={{ fontFamily: "'Inter', sans-serif" }}
                       >
-                        <span>Log In</span>
+                        <span>{isVerifying ? 'Signing In...' : 'Log In'}</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
 
-                      <div className="pt-2 text-center">
+                      <div className="pt-2 flex flex-col items-center gap-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowForgotPassword(true);
+                            setAuthError('');
+                          }}
+                          className="text-[9px] uppercase font-sans text-white/50 hover:text-white tracking-widest underline cursor-pointer"
+                        >
+                          Forgot Password?
+                        </button>
                         <p className="text-[9px] uppercase font-sans text-white/30 tracking-widest leading-relaxed">
                           Sign in with your registered TCA account email and password.
                         </p>
@@ -481,8 +674,8 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                             setSignupEmail(e.target.value);
                             if (authError) setAuthError('');
                           }}
-                          placeholder="ENTER EMAIL ADDRESS"
-                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3 px-3.5 text-xs uppercase tracking-[0.1em] focus:outline-none"
+                          placeholder="you@example.com"
+                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3 px-3.5 text-xs tracking-wide focus:outline-none"
                           style={{ fontFamily: "'Inter', sans-serif" }}
                         />
                       </div>
@@ -491,18 +684,29 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
                         <label className="text-[9px] uppercase tracking-[0.25em] text-white/40 font-bold">
                           Password
                         </label>
-                        <input
-                          type="password"
-                          required
-                          value={signupPassword}
-                          onChange={(e) => {
-                            setSignupPassword(e.target.value);
-                            if (authError) setAuthError('');
-                          }}
-                          placeholder="ENTER PASSWORD"
-                          className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3 px-3.5 text-xs uppercase tracking-[0.1em] focus:outline-none"
-                          style={{ fontFamily: "'Inter', sans-serif" }}
-                        />
+                        <div className="relative">
+                          <input
+                            type={showSignUpPass ? 'text' : 'password'}
+                            required
+                            minLength={6}
+                            value={signupPassword}
+                            onChange={(e) => {
+                              setSignupPassword(e.target.value);
+                              if (authError) setAuthError('');
+                            }}
+                            placeholder="Min 6 characters"
+                            className="w-full bg-transparent border border-white/10 focus:border-white transition-colors py-3 pl-3.5 pr-11 text-xs tracking-wide focus:outline-none"
+                            style={{ fontFamily: "'Inter', sans-serif" }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowSignUpPass(!showSignUpPass)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-white/40 hover:text-white p-1 cursor-pointer"
+                            title={showSignUpPass ? 'Hide password' : 'Show password'}
+                          >
+                            {showSignUpPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="space-y-1.5">
@@ -547,7 +751,8 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
 
                       <button
                         type="submit"
-                        className="w-full bg-white text-black py-3.5 px-6 flex justify-between items-center font-bold tracking-widest hover:bg-transparent hover:text-white border border-white transition-all duration-300 uppercase text-xs pt-3 mt-2"
+                        disabled={isVerifying}
+                        className="w-full bg-white text-black py-3.5 px-6 flex justify-between items-center font-bold tracking-widest hover:bg-transparent hover:text-white border border-white transition-all duration-300 uppercase text-xs pt-3 mt-2 disabled:opacity-50 cursor-pointer"
                         style={{ fontFamily: "'Inter', sans-serif" }}
                       >
                         <span>Create Account</span>

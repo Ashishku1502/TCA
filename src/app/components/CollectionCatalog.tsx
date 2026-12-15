@@ -74,8 +74,9 @@ export function CollectionCatalog({
         matchesCategory = product.category === 'utility';
       }
       
-      const matchesSearch = product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                            product.description.toLowerCase().includes(searchQuery.toLowerCase());
+      const q = (searchQuery || '').toLowerCase();
+      const matchesSearch = (product.name || '').toLowerCase().includes(q) ||
+                            (product.description || '').toLowerCase().includes(q);
       return matchesCategory && matchesSearch;
     });
   }, [activeCategory, searchQuery, products]);

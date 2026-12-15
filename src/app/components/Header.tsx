@@ -369,7 +369,7 @@ export function Header({
                 }}
                 className="flex-1 py-2.5 border border-white/10 flex items-center justify-center gap-2 hover:bg-white/5 transition-all text-[10px] font-mono font-bold tracking-wider"
               >
-                <User size={12} /> {activeUser ? activeUser.tier.toUpperCase() : 'ACCOUNT'}
+                <User size={12} /> {activeUser ? (activeUser.tier || 'member').toUpperCase() : 'ACCOUNT'}
               </button>
               <button
                 onClick={() => {

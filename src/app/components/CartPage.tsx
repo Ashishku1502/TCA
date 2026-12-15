@@ -161,12 +161,12 @@ export function CartPage({
     if (items.length === 0) return null;
 
     // Detect if we have outerwear hoodies but no pants
-    const hasHoodie = items.some(item => item.name.toLowerCase().includes('hoodie') || item.productId.includes('hoodie'));
-    const hasPants = items.some(item => item.name.toLowerCase().includes('pant') || item.name.toLowerCase().includes('sweatpant') || item.productId.includes('pant'));
+    const hasHoodie = items.some(item => (item.name || '').toLowerCase().includes('hoodie') || (item.productId || '').includes('hoodie'));
+    const hasPants = items.some(item => (item.name || '').toLowerCase().includes('pant') || (item.name || '').toLowerCase().includes('sweatpant') || (item.productId || '').includes('pant'));
     
     // Detect if we have tees but no shorts
-    const hasTee = items.some(item => item.name.toLowerCase().includes('tee') || item.productId.includes('tee') || item.name.toLowerCase().includes('shirt'));
-    const hasShorts = items.some(item => item.name.toLowerCase().includes('shorts') || item.productId.includes('shorts'));
+    const hasTee = items.some(item => (item.name || '').toLowerCase().includes('tee') || (item.productId || '').includes('tee') || (item.name || '').toLowerCase().includes('shirt'));
+    const hasShorts = items.some(item => (item.name || '').toLowerCase().includes('shorts') || (item.productId || '').includes('shorts'));
 
     if (hasHoodie && !hasPants) {
       // Recommend Sweatpants

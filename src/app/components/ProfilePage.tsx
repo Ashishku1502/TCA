@@ -304,7 +304,7 @@ export function ProfilePage({
       if (o && Array.isArray(o.items)) {
         o.items.forEach(item => {
           if (item && item.name) {
-            const n = item.name.toLowerCase();
+            const n = (item.name || '').toLowerCase();
             if (n.includes('coat') || n.includes('jacket')) orderCategories.add('outerwear');
             if (n.includes('tee') || n.includes('shirt')) orderCategories.add('tops');
             if (n.includes('pant') || n.includes('cargo') || n.includes('sweat')) orderCategories.add('utility');

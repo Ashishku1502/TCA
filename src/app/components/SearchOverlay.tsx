@@ -32,11 +32,12 @@ export function SearchOverlay({
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
+    const q = query.toLowerCase();
     return products.filter(
       (p) =>
-        p.name.toLowerCase().includes(query.toLowerCase()) ||
-        p.description.toLowerCase().includes(query.toLowerCase()) ||
-        p.category.toLowerCase().includes(query.toLowerCase())
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.description || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q)
     );
   }, [query, products]);
 

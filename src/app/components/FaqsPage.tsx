@@ -244,8 +244,8 @@ export function FaqsPage() {
       const matchedItems = isCategoryMatch
         ? group.items.filter(
             item => 
-              item.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
-              item.answer.toLowerCase().includes(searchQuery.toLowerCase())
+              (item.question || '').toLowerCase().includes((searchQuery || '').toLowerCase()) ||
+              (item.answer || '').toLowerCase().includes((searchQuery || '').toLowerCase())
           )
         : [];
       return { ...group, items: matchedItems };

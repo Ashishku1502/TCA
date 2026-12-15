@@ -140,14 +140,25 @@ routes.forEach((route) => {
   console.log(`Pre-rendered route [/${route.path}] static SEO file generated at dist/${route.path}/index.html`);
 });
 
-// Generate SPA fallback entry points for Owner Portal & Admin routes
-['owner-portal', 'admin'].forEach((portalRoute) => {
-  const portalDir = path.join(DIST_DIR, portalRoute);
-  if (!fs.existsSync(portalDir)) {
-    fs.mkdirSync(portalDir, { recursive: true });
+// Generate SPA fallback entry points for Owner Portal, Admin, Account, Cart, and Policy routes
+[
+  'owner-portal',
+  'admin',
+  'cart',
+  'profile',
+  'privacy',
+  'terms',
+  'refund',
+  'cookie',
+  'gdpr',
+  'disclaimer'
+].forEach((spaRoute) => {
+  const routeDir = path.join(DIST_DIR, spaRoute);
+  if (!fs.existsSync(routeDir)) {
+    fs.mkdirSync(routeDir, { recursive: true });
   }
-  fs.writeFileSync(path.join(portalDir, 'index.html'), baseHtml, 'utf-8');
-  console.log(`Portal entry [/${portalRoute}] generated at dist/${portalRoute}/index.html`);
+  fs.writeFileSync(path.join(routeDir, 'index.html'), baseHtml, 'utf-8');
+  console.log(`SPA entry [/${spaRoute}] generated at dist/${spaRoute}/index.html`);
 });
 
 console.log('Pre-rendering compiler routing sync complete! 100% indexability achieved.');

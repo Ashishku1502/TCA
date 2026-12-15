@@ -93,9 +93,9 @@ export function ProductsPage({
     if (!product.colors) return false;
 
     return product.colors.some((col) => {
-      const colorName = col.name.toLowerCase();
+      const colorName = (col?.name || '').toLowerCase();
       return selected.some((selColor) => {
-        const sel = selColor.toLowerCase();
+        const sel = (selColor || '').toLowerCase();
         if (sel === 'black') return colorName.includes('black') || colorName.includes('onyx') || colorName.includes('dark');
         if (sel === 'white') return colorName.includes('white') || colorName.includes('cream') || colorName.includes('chalk') || colorName.includes('sand') || colorName.includes('apricot');
         if (sel === 'grey') return colorName.includes('grey') || colorName.includes('gray') || colorName.includes('cement') || colorName.includes('ash') || colorName.includes('asphalt') || colorName.includes('charcoal');
@@ -114,9 +114,10 @@ export function ProductsPage({
       const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
 
       // Search query filter
+      const q = (searchQuery || '').toLowerCase();
       const matchesSearch =
-        product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        product.description.toLowerCase().includes(searchQuery.toLowerCase());
+        (product.name || '').toLowerCase().includes(q) ||
+        (product.description || '').toLowerCase().includes(q);
 
       // Price filter (based on active price: salePrice ?? price)
       const activePrice = product.salePrice !== undefined && product.salePrice !== null ? product.salePrice : product.price;

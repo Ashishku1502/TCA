@@ -1638,7 +1638,7 @@ export default function App() {
               // Attempt to populate image from product catalog to ensure valid URL
               const catalogProducts = products;
               const normalizedItems = restoredCartItems.map(item => {
-                const catalogProd = catalogProducts.find(p => p.name.toLowerCase() === item.name.toLowerCase() || p.id === item.productId);
+                const catalogProd = catalogProducts.find(p => (p.name || '').toLowerCase() === (item.name || '').toLowerCase() || p.id === item.productId);
                 if (catalogProd) {
                   return {
                     ...item,
@@ -1933,8 +1933,9 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const isCtrlShiftA = e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'a';
-      const isCtrlAltA = e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a';
+      const keyLower = (e.key || '').toLowerCase();
+      const isCtrlShiftA = e.ctrlKey && e.shiftKey && keyLower === 'a';
+      const isCtrlAltA = e.ctrlKey && e.altKey && keyLower === 'a';
       if (isCtrlShiftA || isCtrlAltA) {
         e.preventDefault();
         setCurrentPage((prev) => {
@@ -1990,6 +1991,19 @@ export default function App() {
       return { tab, conversationId };
     };
 
+    const STOREFRONT_ROUTES = [
+      'about', 'services', 'products', 'wholesale', 'faqs', 'contact',
+      'shipping', 'buying-guide', 'cart', 'profile',
+      'privacy', 'terms', 'refund', 'cookie', 'gdpr', 'disclaimer'
+    ] as const;
+
+    const resolveStorefrontRoute = (h: string, p: string) => {
+      const cleanP = (p || '').toLowerCase().replace(/^\/+|\/+$/g, '').trim();
+      const cleanH = (h || '').toLowerCase().replace(/^[#/]+/, '').split('?')[0].trim();
+      const matched = STOREFRONT_ROUTES.find(r => r === cleanP || r === cleanH);
+      return matched || (cleanP === '' && cleanH === '' ? 'home' : null);
+    };
+
     const handleHashChange = () => {
       const hash = window.location.hash;
       const path = window.location.pathname;
@@ -2011,6 +2025,10 @@ export default function App() {
       } else {
         setAdminActiveTab(undefined);
         setAdminSelectedConversationId(null);
+        const sfRoute = resolveStorefrontRoute(hash, path);
+        if (sfRoute) {
+          setCurrentPage(sfRoute as any);
+        }
       }
     };
 
@@ -2034,6 +2052,11 @@ export default function App() {
       // Clean URL query parameters if they exist to keep address bar pristine
       if (window.location.search) {
         window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      }
+    } else {
+      const initialRoute = resolveStorefrontRoute(initialHash, initialPath);
+      if (initialRoute && initialRoute !== 'home') {
+        setCurrentPage(initialRoute as any);
       }
     }
 
@@ -2828,7 +2851,7 @@ export default function App() {
       updatedItems = [...cartItems];
       updatedItems[existingItemIndex].quantity += newItem.quantity;
     } else {
-      const id = `${newItem.productId}-${newItem.color.replace(/\s+/g, '-').toLowerCase()}-${newItem.size}`;
+      const id = `${newItem.productId}-${(newItem.color || 'default').replace(/\s+/g, '-').toLowerCase()}-${newItem.size || 'N/A'}`;
       updatedItems = [...cartItems, { ...newItem, id }];
     }
 
@@ -2859,7 +2882,7 @@ export default function App() {
       updatedItems = [...cartItems];
       updatedItems[existingItemIndex].quantity = Math.max(updatedItems[existingItemIndex].quantity, newItem.quantity);
     } else {
-      const id = `${newItem.productId}-${newItem.color.replace(/\s+/g, '-').toLowerCase()}-${newItem.size}`;
+      const id = `${newItem.productId}-${(newItem.color || 'default').replace(/\s+/g, '-').toLowerCase()}-${newItem.size || 'N/A'}`;
       updatedItems = [...cartItems, { ...newItem, id }];
     }
 
@@ -3194,9 +3217,9 @@ export default function App() {
     const searchClean = text.replace(/^(do you have|show me|find|look for|search for|what is|tell me about|recommend)\s*/i, '').trim();
     if (searchClean.length >= 3) {
       const matched = publicProducts.filter(p => 
-        p.name.toLowerCase().includes(searchClean) ||
-        p.category.toLowerCase() === searchClean ||
-        (p.specs && p.specs.some((s: string) => s.toLowerCase().includes(searchClean))) ||
+        (p.name || '').toLowerCase().includes(searchClean) ||
+        (p.category || '').toLowerCase() === searchClean ||
+        (p.specs && p.specs.some((s: string) => (s || '').toLowerCase().includes(searchClean))) ||
         (p.description && p.description.toLowerCase().includes(searchClean))
       );
       if (matched.length > 0) {
@@ -3583,7 +3606,8 @@ export default function App() {
 
   const customersWithCalculatedStats = useMemo(() => {
     return customers.map(c => {
-      const customerOrders = orders.filter(o => o.customerEmail.toLowerCase() === c.email.toLowerCase());
+      const cEmail = (c?.email || '').toLowerCase();
+      const customerOrders = cEmail ? orders.filter(o => (o?.customerEmail || '').toLowerCase() === cEmail) : [];
       return {
         ...c,
         ordersCount: customerOrders.length,
