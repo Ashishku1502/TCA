@@ -61,8 +61,12 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
       });
 
       if (authError) {
-        if ((authError.message || '').toLowerCase().includes('email not confirmed')) {
+        const msg = (authError.message || '').toLowerCase();
+        if (msg.includes('email not confirmed')) {
           setNeedsVerificationEmail(email);
+        }
+        if (msg.includes('invalid login credentials')) {
+          throw new Error('Incorrect email or password. New users must register on Sign Up first, or click Forgot Password? below.');
         }
         throw new Error(authError.message);
       }
