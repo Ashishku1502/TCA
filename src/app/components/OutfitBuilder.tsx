@@ -206,6 +206,9 @@ export function OutfitBuilder({ onAddToCart, onNavigateToContact, wishlistItems 
     setOuterColor(PANTONES[2]);
     setInnerColor(PANTONES[1]);
     setBottomColor(PANTONES[0]);
+    setOuterCustomColor('#7a7a76');
+    setInnerCustomColor('#f6f5ee');
+    setBottomCustomColor('#0a0a0a');
     setUseOuterCustom(false);
     setUseInnerCustom(false);
     setUseBottomCustom(false);
@@ -370,8 +373,9 @@ Please manufacture bulk samples matching these specs. Tech pack file details: `;
             Design a complete collection outfit stack. Customize Outerwear, Innerwear, and Bottoms with independent Pantone reactive dyes, toggle layers visually, and add the entire coordinate pack to your intake order.
           </p>
           <button
+            type="button"
             onClick={handleReset}
-            className="flex items-center gap-2 text-xs uppercase tracking-widest text-black/75 hover:text-black font-extrabold transition-all border border-black/15 px-4 py-2 hover:border-black mt-2"
+            className="flex items-center gap-2 text-xs uppercase tracking-widest text-black/75 hover:text-black font-extrabold transition-all border border-black/15 px-4 py-2 hover:border-black mt-2 cursor-pointer"
             style={{ fontFamily: "'Inter', sans-serif" }}
           >
             <RefreshCw className="w-3.5 h-3.5" />
