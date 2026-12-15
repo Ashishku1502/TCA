@@ -211,16 +211,20 @@ export function Footer({ onPlayVideo, onSubscribeEmail, onAdminToggle, onNavigat
             </ul>
           </div>
 
-          {/* Col 3: Socials */}
+          {/* Col 3: Socials & Policies */}
           <div className="lg:col-span-3">
             <span 
               className="text-[9px] uppercase tracking-[0.25em] font-bold opacity-30 block mb-4"
               style={{ fontFamily: "'Outfit', sans-serif" }}
             >
-              CONNECT
+              POLICIES &amp; CONNECT
             </span>
             <ul className="flex flex-col gap-2 font-light opacity-60">
-              <li><a href="https://instagram.com" target="_blank" rel="noopener noreferrer" className="hover:opacity-100 hover:text-white transition-all hover:tracking-wide">INSTAGRAM</a></li>
+              <li><a href="https://www.instagram.com/theclothingagency/" target="_blank" rel="noopener noreferrer" className="hover:opacity-100 hover:text-white transition-all hover:tracking-wide">INSTAGRAM (@THECLOTHINGAGENCY)</a></li>
+              <li><button onClick={() => onNavigate?.('privacy')} className="hover:opacity-100 hover:text-white transition-all text-left uppercase cursor-pointer">PRIVACY</button></li>
+              <li><button onClick={() => onNavigate?.('terms')} className="hover:opacity-100 hover:text-white transition-all text-left uppercase cursor-pointer">TERMS</button></li>
+              <li><button onClick={() => onNavigate?.('shipping')} className="hover:opacity-100 hover:text-white transition-all text-left uppercase cursor-pointer">SHIPPING</button></li>
+              <li><button onClick={() => onNavigate?.('refund')} className="hover:opacity-100 hover:text-white transition-all text-left uppercase cursor-pointer">RETURNS</button></li>
               <li>
                 <button 
                   onClick={onPlayVideo}
@@ -233,20 +237,25 @@ export function Footer({ onPlayVideo, onSubscribeEmail, onAdminToggle, onNavigat
             </ul>
           </div>
 
-          {/* Col 4: System / Distribution Details */}
+          {/* Col 4: Business Contact & Address */}
           <div className="lg:col-span-3 flex flex-col justify-between">
             <div>
               <span 
                 className="text-[9px] uppercase tracking-[0.25em] font-bold opacity-30 block mb-4"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                DIGITAL STOREFRONT
+                BUSINESS CONTACT
               </span>
-              <p className="font-light opacity-50 leading-relaxed mb-4 uppercase">
-                THE COLLABORATIVE ARCHIVE<br />
-                ONLINE E-COMMERCE OPERATION<br />
-                REAL-TIME INVENTORY & CUSTOMIZATION
-              </p>
+              <div className="font-light opacity-70 leading-relaxed mb-4 space-y-1.5 text-[11px]">
+                <div className="uppercase font-semibold text-white">TCA Garment Services LLC</div>
+                <div>1420 Industrial Way, Los Angeles, CA 90021, USA</div>
+                <div>
+                  Email: <a href="mailto:sales@theclothingagency.com" className="underline hover:text-white">sales@theclothingagency.com</a>
+                </div>
+                <div>
+                  Phone: <a href="tel:+12135550194" className="underline hover:text-white">+1 (213) 555-0194</a>
+                </div>
+              </div>
             </div>
             <div className="flex items-center gap-2 opacity-40">
               <Globe className="w-3.5 h-3.5" />
@@ -254,7 +263,7 @@ export function Footer({ onPlayVideo, onSubscribeEmail, onAdminToggle, onNavigat
                 className="text-[8px] uppercase tracking-[0.2em] font-bold"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                Global Distribution Active
+                Worldwide B2B Fulfillment
               </span>
             </div>
           </div>

@@ -250,10 +250,27 @@ Anything else you'd like us to know: `;
     // Sanitize inputs
     const cleanName = sanitizeInput(name);
     const cleanMessage = sanitizeInput(message);
-    
+
+    try {
+      const existing = JSON.parse(localStorage.getItem('tca_sample_requests') || '[]');
+      const next = [
+        {
+          id: `REQ-${Date.now().toString().slice(-6)}`,
+          name: cleanName,
+          company: sanitizeInput(company || ''),
+          email: email.trim().toLowerCase(),
+          summary: cleanMessage.slice(0, 220),
+          status: 'pending',
+          createdAt: new Date().toLocaleDateString(),
+        },
+        ...existing,
+      ].slice(0, 20);
+      localStorage.setItem('tca_sample_requests', JSON.stringify(next));
+    } catch {}
+
     setSubmitted(true);
-    toast.success('Message sent!', {
-      description: 'We\'ve received your inquiry at info.tcagarmentservices@gmail.com — we\'ll get back to you soon.',
+    toast.success('Sample / Quote Request Sent!', {
+      description: 'Saved to your Account → Samples & Quotes and dispatched to our production team.',
     });
   };
 
@@ -278,7 +295,7 @@ Anything else you'd like us to know: `;
               fontSizeClass="text-5xl sm:text-[6.5rem] md:text-[8.5rem] lg:text-[12rem]"
             />
             <p className="text-sm text-[#0a0a0a]/55 max-w-xl font-semibold leading-relaxed">
-              Got a project in mind? Drop us a line. Whether you have a full tech pack ready or just a rough idea, we'd love to hear from you.
+              Request a free sample or bulk production quote. Whether you have a full tech pack ready or just a rough idea, we'll reply within 48 hours.
             </p>
           </div>
 

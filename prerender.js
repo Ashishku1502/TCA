@@ -101,7 +101,7 @@ routes.forEach((route) => {
   }
 
   // Replace or insert Canonical Link
-  const canonicalUrl = `https://tcablanks.com/${route.path}`;
+  const canonicalUrl = `https://tca-garment-services.vercel.app/${route.path}`;
   const canonicalTag = `<link rel="canonical" href="${canonicalUrl}" />`;
   if (routeHtml.includes('<link rel="canonical"')) {
     routeHtml = routeHtml.replace(/<link rel="canonical".*?\/>/, canonicalTag);

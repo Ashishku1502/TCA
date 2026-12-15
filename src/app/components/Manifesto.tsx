@@ -328,7 +328,7 @@ export function Manifesto({ onPlayVideo }: { onPlayVideo: () => void }) {
                   
                   {/* Visual border marker lines */}
                   <div className="absolute bottom-4 left-4 text-[#0a0a0a]/40 font-mono text-[7px] tracking-widest uppercase">
-                    // MATRIX NODE: {PILLARS[activePillar].id.toUpperCase()}
+                    // PILLAR: {PILLARS[activePillar].id.toUpperCase()}
                   </div>
                 </motion.div>
               </AnimatePresence>

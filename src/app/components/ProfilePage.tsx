@@ -122,6 +122,7 @@ export function ProfilePage({
   justPlacedOrderId,
   onClearJustPlacedOrderId,
   onNavigateToWholesale = () => { },
+  onConnectToAgent,
 }: ProfilePageProps) {
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -134,6 +135,69 @@ export function ProfilePage({
   const [redeemedCode, setRedeemedCode] = useState<string | null>(null);
   const [commissions, setCommissions] = useState<any[]>([]);
   const [affiliateStatus, setAffiliateStatus] = useState<'inactive' | 'pending' | 'active'>(activeUser?.affiliate_status || 'inactive');
+
+  const [sampleRequests, setSampleRequests] = useState<any[]>(() => {
+    try { return JSON.parse(localStorage.getItem('tca_sample_requests') || '[]'); } catch { return []; }
+  });
+  const [savedDesigns, setSavedDesigns] = useState<any[]>(() => {
+    try { return JSON.parse(localStorage.getItem('tca_saved_designs') || '[]'); } catch { return []; }
+  });
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [securityUpdating, setSecurityUpdating] = useState(false);
+  const [securityMessage, setSecurityMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleUpdateSecurity = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newPasswordInput && !newEmailInput) {
+      setSecurityMessage({ type: 'err', text: 'Enter a new password or email to update.' });
+      return;
+    }
+    setSecurityUpdating(true);
+    setSecurityMessage(null);
+    try {
+      const payload: any = {};
+      if (newPasswordInput) {
+        if (newPasswordInput.length < 6) throw new Error('Password must be at least 6 characters.');
+        payload.password = newPasswordInput;
+      }
+      if (newEmailInput.trim()) payload.email = newEmailInput.trim().toLowerCase();
+      const { error } = await supabase.auth.updateUser(payload);
+      if (error) throw error;
+      setNewPasswordInput('');
+      setNewEmailInput('');
+      setSecurityMessage({ type: 'ok', text: 'Account security settings updated.' });
+      toast.success('Security Updated');
+    } catch (err: any) {
+      setSecurityMessage({ type: 'err', text: err?.message || 'Could not update credentials.' });
+    } finally {
+      setSecurityUpdating(false);
+    }
+  };
+
+  const handleSampleDecision = (reqId: string, status: 'approved' | 'rejected') => {
+    const next = sampleRequests.map((r) => (r.id === reqId ? { ...r, status } : r));
+    setSampleRequests(next);
+    try { localStorage.setItem('tca_sample_requests', JSON.stringify(next)); } catch {}
+    toast.success(`Quote ${status === 'approved' ? 'Approved' : 'Declined'}`);
+  };
+
+  const handleReorderSavedDesign = (design: any) => {
+    (design.items || []).forEach((it: any) => {
+      onAddToCart({
+        productId: it.productId,
+        name: it.name,
+        price: Number(it.price || 28),
+        priceString: `$${Number(it.price || 28)} USD / pc`,
+        color: it.color || 'Onyx Black',
+        size: 'L',
+        quantity: 1,
+        image: it.image || '',
+      });
+    });
+    toast.success('Saved Design Added to Cart');
+    onOpenCart();
+  };
 
   useEffect(() => {
     if (!activeUser || whitelistedGuest) return;
@@ -1145,7 +1209,7 @@ export function ProfilePage({
           >
             <ShoppingBag className="w-4 h-4 text-white/30 group-hover:text-white transition-colors" />
             <span className="text-xs font-semibold text-white/50 group-hover:text-white transition-colors">
-              Browse Shop
+              New Order / Reorder
             </span>
             <ArrowRight className="w-3 h-3 text-white/15 ml-auto group-hover:text-white/50 group-hover:translate-x-0.5 transition-all" />
           </button>
@@ -1162,7 +1226,10 @@ export function ProfilePage({
           </button>
 
           <button
-            onClick={() => toast.info('Support inbox opening...', { style: { fontFamily: "'Outfit', sans-serif" } })}
+            onClick={() => {
+              if (onConnectToAgent) onConnectToAgent();
+              else toast.info('Support: sales@theclothingagency.com');
+            }}
             className="group flex items-center gap-3 bg-[#0e0e0f] border border-white/5 hover:border-white/20 p-4 transition-all duration-300"
           >
             <Headphones className="w-4 h-4 text-white/30 group-hover:text-white transition-colors" />
@@ -1400,14 +1467,14 @@ export function ProfilePage({
                 <div className="w-14 h-14 border border-white/5 rounded-full flex items-center justify-center">
                   <ShoppingBag className="w-6 h-6 text-white/10" />
                 </div>
-                <p className="text-sm text-white/25 max-w-sm leading-relaxed">
-                  You haven't placed any orders yet.
+                <p className="text-sm text-white/40 max-w-sm leading-relaxed">
+                  No orders yet – start a sample.
                 </p>
                 <button
                   onClick={onNavigateToProducts}
-                  className="text-xs text-white/40 hover:text-white flex items-center gap-1.5 transition-colors mt-2"
+                  className="text-xs bg-white text-black px-4 py-2 font-bold uppercase tracking-wider hover:bg-white/90 flex items-center gap-1.5 transition-colors mt-2 cursor-pointer"
                 >
-                  <span>Browse Products</span>
+                  <span>Start a Sample / New Order</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
@@ -1499,7 +1566,19 @@ export function ProfilePage({
                             transition={{ duration: 0.3, ease: 'easeInOut' }}
                             className="overflow-hidden"
                           >
-                            <div className="border-t border-white/5 bg-[#0b0b0c] p-4 sm:p-5">
+                            <div className="border-t border-white/5 bg-[#0b0b0c] p-4 sm:p-5 space-y-4">
+                              {/* 5-Stage Production & Fulfillment Timeline */}
+                              <div className="grid grid-cols-5 gap-1.5 text-center font-mono text-[9px]">
+                                {(['Design', 'Sample', 'Production', 'QC', 'Ship'] as const).map((step, sIdx) => {
+                                  const statusRank = order.status === 'delivered' || order.status === 'shipped' ? 4 : order.status === 'processing' ? 2 : order.status === 'confirmed' ? 1 : 0;
+                                  const done = sIdx <= statusRank;
+                                  return (
+                                    <div key={step} className={`py-1.5 px-1 border ${done ? 'border-emerald-500/40 bg-emerald-950/20 text-emerald-400' : 'border-white/10 text-white/30'}`}>
+                                      {step}
+                                    </div>
+                                  );
+                                })}
+                              </div>
                               <OrderReceiptCard
                                 order={order}
                                 onReorder={() => handleReorder(orderItems)}
@@ -1513,6 +1592,97 @@ export function ProfilePage({
                 })}
               </div>
             )}
+
+            {/* SAMPLES & QUOTES + SAVED DESIGNS + ADDRESSES/BILLING + SECURITY */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-8 mt-8 border-t border-white/10">
+              {/* Samples & Quotes */}
+              <div className="bg-[#0e0e0f] border border-white/10 p-5 space-y-3">
+                <h3 className="text-xs uppercase tracking-widest font-bold text-white">Samples &amp; Quotes</h3>
+                {sampleRequests.length === 0 ? (
+                  <p className="text-xs text-white/40">No sample or quote requests yet.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {sampleRequests.map((req: any) => (
+                      <div key={req.id} className="border border-white/10 p-3 space-y-2 text-xs">
+                        <div className="flex justify-between items-center font-mono">
+                          <span className="text-white font-bold">{req.id}</span>
+                          <span className="uppercase text-[10px] px-2 py-0.5 border border-white/15 text-white/70">{req.status}</span>
+                        </div>
+                        <p className="text-white/60 text-[11px] line-clamp-2">{req.summary}</p>
+                        {req.status === 'pending' && (
+                          <div className="flex gap-2">
+                            <button onClick={() => handleSampleDecision(req.id, 'approved')} className="px-2.5 py-1 bg-white text-black text-[10px] font-bold uppercase cursor-pointer">Approve</button>
+                            <button onClick={() => handleSampleDecision(req.id, 'rejected')} className="px-2.5 py-1 border border-white/20 text-white/70 text-[10px] font-bold uppercase cursor-pointer">Reject</button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Saved Outfit Designs */}
+              <div className="bg-[#0e0e0f] border border-white/10 p-5 space-y-3">
+                <h3 className="text-xs uppercase tracking-widest font-bold text-white">Saved Outfit Designs</h3>
+                {savedDesigns.length === 0 ? (
+                  <p className="text-xs text-white/40">No saved designs yet. Save a stack in the Outfit Builder.</p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {savedDesigns.map((d: any) => (
+                      <div key={d.id} className="border border-white/10 p-3 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-mono font-bold text-white">{d.id} · ${Number(d.totalPerPc || 0).toFixed(2)} / pc</div>
+                          <div className="text-[11px] text-white/50">{(d.items || []).map((i: any) => i.name).join(' + ')}</div>
+                        </div>
+                        <button onClick={() => handleReorderSavedDesign(d)} className="px-3 py-1.5 bg-white text-black text-[10px] font-bold uppercase shrink-0 cursor-pointer">Reorder</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Addresses & Billing */}
+              <div className="bg-[#0e0e0f] border border-white/10 p-5 space-y-2 text-xs">
+                <h3 className="text-xs uppercase tracking-widest font-bold text-white mb-2">Addresses &amp; Billing</h3>
+                <div className="text-white/70"><span className="text-white/40">Company:</span> {activeUser?.companyName || 'Not set'}</div>
+                <div className="text-white/70"><span className="text-white/40">Tax / VAT / EIN:</span> {activeUser?.vatNumber || 'Not set'}</div>
+                <div className="text-white/70"><span className="text-white/40">Shipping Location:</span> {activeUser?.location || 'Not set'}</div>
+                <div className="pt-2 text-[11px] text-white/50">
+                  Direct Support: <a href="mailto:sales@theclothingagency.com" className="underline text-white/80">sales@theclothingagency.com</a> · <a href="https://wa.me/12135550194" target="_blank" rel="noopener noreferrer" className="underline text-white/80">WhatsApp</a>
+                </div>
+              </div>
+
+              {/* Profile & Security */}
+              <form onSubmit={handleUpdateSecurity} className="bg-[#0e0e0f] border border-white/10 p-5 space-y-3 text-xs">
+                <h3 className="text-xs uppercase tracking-widest font-bold text-white">Profile &amp; Security</h3>
+                <input
+                  type="email"
+                  value={newEmailInput}
+                  onChange={(e) => setNewEmailInput(e.target.value)}
+                  placeholder="New Email (optional)"
+                  className="w-full bg-black border border-white/15 px-3 py-2 text-xs text-white focus:border-white focus:outline-none"
+                />
+                <input
+                  type="password"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  placeholder="New Password (min 6 chars)"
+                  className="w-full bg-black border border-white/15 px-3 py-2 text-xs text-white focus:border-white focus:outline-none"
+                />
+                {securityMessage && (
+                  <div className={`text-[11px] ${securityMessage.type === 'ok' ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {securityMessage.text}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={securityUpdating}
+                  className="w-full py-2 bg-white text-black font-bold uppercase text-[10px] tracking-widest disabled:opacity-50 cursor-pointer"
+                >
+                  {securityUpdating ? 'Updating...' : 'Update Email / Password'}
+                </button>
+              </form>
+            </div>
           </motion.div>
         </div>
       </div>

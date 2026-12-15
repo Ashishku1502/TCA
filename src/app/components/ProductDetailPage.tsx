@@ -1576,8 +1576,26 @@ export function ProductDetailPage({
                 </h3>
                 <div className="space-y-4">
                   <p className="text-base text-white/70 font-light leading-relaxed">
-                    Constructed using 480 GSM long-staple organic cotton fibers blended with premium wool elements to guarantee weight, warmth, and structural longevity.
+                    Constructed using heavyweight 100% combed organic cotton fibers to guarantee drape, wash durability, and structural longevity across bulk runs.
                   </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white/[0.04] border border-white/10 p-3 text-xs font-mono">
+                    <div>
+                      <span className="text-[10px] text-white/40 uppercase block">MOQ</span>
+                      <span className="font-bold text-white">50 Pcs</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-white/40 uppercase block">Lead Time</span>
+                      <span className="font-bold text-white">7–14 Days</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-white/40 uppercase block">50–99 Pcs</span>
+                      <span className="font-bold text-white">${product.price} / pc</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-white/40 uppercase block">100+ / 500+ Pcs</span>
+                      <span className="font-bold text-emerald-400">${Math.max(1, Math.round(product.price * 0.9))} / ${Math.max(1, Math.round(product.price * 0.8))} / pc</span>
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-4 pt-2">
                     {specs.map((spec, i) => (
                       <div key={i} className="flex gap-2.5 items-start">

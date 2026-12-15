@@ -82,11 +82,10 @@ export function Header({
   }, []);
 
   const navLinks = [
-    { label: 'About', target: 'about' as const },
-    { label: 'Services', target: 'services' as const },
-    { label: 'Products', target: 'products' as const },
-    { label: 'Wholesale', target: 'wholesale' as const },
-    { label: 'Buying Guide', target: 'buying-guide' as const },
+    { label: 'Shop', target: 'products' as const },
+    { label: 'Custom Order', target: 'services' as const },
+    { label: 'Pricing/MOQ', target: 'wholesale' as const },
+    { label: 'Sample', target: 'contact' as const },
     { label: 'FAQs', target: 'faqs' as const },
     { label: 'Contact', target: 'contact' as const },
   ];

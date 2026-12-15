@@ -198,7 +198,7 @@ export function CollectionCatalog({
             className="text-4xl xs:text-5xl sm:text-[6.5rem] md:text-[8.5rem] lg:text-[12rem] leading-[0.9] tracking-[0.02em] uppercase text-white font-black pointer-events-none relative z-10"
             style={{ fontFamily: "'Anton', sans-serif" }}
           >
-            SERIES ARCHIVE
+            WHOLESALE CATALOG
           </h2>
         </div>
 

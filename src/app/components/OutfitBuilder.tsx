@@ -369,14 +369,37 @@ Please manufacture bulk samples matching these specs. Tech pack file details: `;
           <p className="text-black/60 text-xs max-w-lg font-medium leading-relaxed">
             Design a complete collection outfit stack. Customize Outerwear, Innerwear, and Bottoms with independent Pantone reactive dyes, toggle layers visually, and add the entire coordinate pack to your intake order.
           </p>
-          <button
-            onClick={handleReset}
-            className="flex items-center gap-2 text-xs uppercase tracking-widest text-black/75 hover:text-black font-extrabold transition-all border border-black/15 px-4 py-2 hover:border-black mt-2"
-            style={{ fontFamily: "'Inter', sans-serif" }}
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Reset Stack</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+            <button
+              onClick={handleReset}
+              className="flex items-center gap-2 text-xs uppercase tracking-widest text-black/75 hover:text-black font-extrabold transition-all border border-black/15 px-4 py-2 hover:border-black cursor-pointer"
+              style={{ fontFamily: "'Inter', sans-serif" }}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Reset Stack</span>
+            </button>
+            <button
+              onClick={() => {
+                const itemsToSave = [
+                  selectedOuter && outerVisible ? { productId: selectedOuter.id, name: selectedOuter.name, price: selectedOuter.price, color: useOuterCustom ? outerCustomColor : outerColor.name, image: selectedOuter.image } : null,
+                  selectedInner && innerVisible ? { productId: selectedInner.id, name: selectedInner.name, price: selectedInner.price, color: useInnerCustom ? innerCustomColor : innerColor.name, image: selectedInner.image } : null,
+                  selectedBottom && bottomVisible ? { productId: selectedBottom.id, name: selectedBottom.name, price: selectedBottom.price, color: useBottomCustom ? bottomCustomColor : bottomColor.name, image: selectedBottom.image } : null,
+                ].filter(Boolean);
+                if (itemsToSave.length === 0) return;
+                try {
+                  const existing = JSON.parse(localStorage.getItem('tca_saved_designs') || '[]');
+                  const next = [{ id: `DESIGN-${Date.now().toString().slice(-5)}`, createdAt: new Date().toLocaleDateString(), totalPerPc: calculatedCost, items: itemsToSave }, ...existing].slice(0, 15);
+                  localStorage.setItem('tca_saved_designs', JSON.stringify(next));
+                  toast.success('Design Saved', { description: 'Saved to your Account → Saved Designs.' });
+                } catch {}
+              }}
+              className="flex items-center gap-2 text-xs uppercase tracking-widest bg-black text-white font-extrabold transition-all border border-black px-4 py-2 hover:bg-black/80 cursor-pointer"
+              style={{ fontFamily: "'Inter', sans-serif" }}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Save Design</span>
+            </button>
+          </div>
         </div>
 
         {/* MAIN STAGE */}

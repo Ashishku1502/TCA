@@ -68,8 +68,8 @@ export function Hero({
   onNavigateToPage,
   marqueeMessages = [
     "Free worldwide shipping on orders over $500",
-    "Early access to FW 2026 available for members",
-    "Experience the void collection in flagship stores"
+    "Wholesale heavyweight blanks & cut-and-sew manufacturing",
+    "50-piece minimum order quantity with 14-day sample-to-bulk lead time"
   ],
   storefrontImages,
   activeUser
@@ -178,6 +178,10 @@ export function Hero({
                 >
                   {items[currentIndex].title}
                 </h2>
+
+                <p className="text-xs sm:text-sm font-medium text-white/95 max-w-xl mt-2 ml-1">
+                  Wholesale heavyweight streetwear blanks and custom cut-and-sew manufacturing — 50-piece minimum, sample turnaround in 7–14 days, shipped worldwide.
+                </p>
                 
                 <motion.p 
                   className="font-light text-sm md:text-base max-w-sm text-[#f4f4f0]/80 mt-4 md:mt-2 leading-relaxed ml-1"
