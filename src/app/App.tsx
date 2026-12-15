@@ -1858,12 +1858,14 @@ export default function App() {
     }, ...prev]);
 
     try {
-      await supabase.from('activity_log').insert({
-        action,
-        detail,
-        category,
-        timestamp: timestampStr
-      });
+      if (activeUser?.id) {
+        await supabase.from('activity_log').insert({
+          action,
+          detail,
+          category,
+          timestamp: timestampStr
+        });
+      }
     } catch (err) {
       console.warn('Failed to insert activity log:', err);
     }

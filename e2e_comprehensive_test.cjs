@@ -120,17 +120,18 @@ const baseUrl = process.env.TEST_URL || 'http://localhost:5173';
       }
 
       if (adminUserId) {
-        // Elevate user's profile to admin tier
+        // Elevate user's profile to owner role + admin tier
         const { error: profileErr } = await supabase
           .from('profiles')
           .upsert({
             id: adminUserId,
             email: 'padala.rohit12@gmail.com',
             name: 'QA Admin Tester',
-            tier: 'admin'
+            tier: 'admin',
+            role: 'owner'
           });
         if (profileErr) throw profileErr;
-        console.log("✅ Temporary admin profile elevated to 'admin' tier.");
+        console.log("✅ Temporary admin profile elevated to 'owner' role.");
       }
     } catch (adminErr) {
       console.warn("⚠️ Warning: Admin user seeding skipped or failed:", adminErr.message);
@@ -221,7 +222,7 @@ const baseUrl = process.env.TEST_URL || 'http://localhost:5173';
     // ----------------------------------------------------
     console.log("\n--- STAGE 2: PRODUCT CATALOG & SIZING Blueprints ---");
     console.log("Clicking navigation menu options to PRODUCTS page...");
-    await page.click('button:has-text("PRODUCTS")');
+    await page.locator('header button:has-text("Products")').first().click();
     await page.waitForTimeout(2000); // Wait for page transition
 
     const searchInput = page.locator('input[placeholder="ENTER QUERY..."]');

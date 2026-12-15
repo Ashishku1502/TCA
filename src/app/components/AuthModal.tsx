@@ -82,7 +82,7 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
         // Fallback: create a profile if it doesn't exist yet for some reason
         const fallbackName = authData.user.user_metadata?.name || email.split('@')[0];
         const fallbackLocation = authData.user.user_metadata?.location || 'Berlin, Germany';
-        const { data: newProfile, error: createError } = await supabase
+        let { data: newProfile, error: createError } = await supabase
           .from('profiles')
           .upsert({
             id: authData.user.id,
@@ -94,6 +94,22 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
           }, { onConflict: 'id' })
           .select()
           .maybeSingle();
+
+        if (createError && String(createError.message || '').includes('role')) {
+          const retry = await supabase
+            .from('profiles')
+            .upsert({
+              id: authData.user.id,
+              name: fallbackName,
+              email: email,
+              tier: 'regular',
+              location: fallbackLocation,
+            }, { onConflict: 'id' })
+            .select()
+            .maybeSingle();
+          newProfile = retry.data;
+          createError = retry.error;
+        }
 
         if (createError && !newProfile) {
           console.warn('Profile fallback upsert warning:', createError);
@@ -245,7 +261,7 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
       }
 
       try {
-        await supabase.from('profiles').upsert({
+        const { error: upsertErr } = await supabase.from('profiles').upsert({
           id: authData.user.id,
           name,
           email,
@@ -254,6 +270,16 @@ export function AuthModal({ isOpen, onClose, customers, onLoginSuccess, onWhitel
           location,
           birthday: signupBirthday || null,
         }, { onConflict: 'id' });
+        if (upsertErr && String(upsertErr.message || '').includes('role')) {
+          await supabase.from('profiles').upsert({
+            id: authData.user.id,
+            name,
+            email,
+            tier: 'regular',
+            location,
+            birthday: signupBirthday || null,
+          }, { onConflict: 'id' });
+        }
       } catch (profileSyncErr) {
         console.warn('Profile sync after sign up:', profileSyncErr);
       }
