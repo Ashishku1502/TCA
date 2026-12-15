@@ -206,9 +206,6 @@ export function OutfitBuilder({ onAddToCart, onNavigateToContact, wishlistItems 
     setOuterColor(PANTONES[2]);
     setInnerColor(PANTONES[1]);
     setBottomColor(PANTONES[0]);
-    setOuterCustomColor('#7a7a76');
-    setInnerCustomColor('#f6f5ee');
-    setBottomCustomColor('#0a0a0a');
     setUseOuterCustom(false);
     setUseInnerCustom(false);
     setUseBottomCustom(false);
@@ -373,9 +370,8 @@ Please manufacture bulk samples matching these specs. Tech pack file details: `;
             Design a complete collection outfit stack. Customize Outerwear, Innerwear, and Bottoms with independent Pantone reactive dyes, toggle layers visually, and add the entire coordinate pack to your intake order.
           </p>
           <button
-            type="button"
             onClick={handleReset}
-            className="flex items-center gap-2 text-xs uppercase tracking-widest text-black/75 hover:text-black font-extrabold transition-all border border-black/15 px-4 py-2 hover:border-black mt-2 cursor-pointer"
+            className="flex items-center gap-2 text-xs uppercase tracking-widest text-black/75 hover:text-black font-extrabold transition-all border border-black/15 px-4 py-2 hover:border-black mt-2"
             style={{ fontFamily: "'Inter', sans-serif" }}
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -752,28 +748,28 @@ Please manufacture bulk samples matching these specs. Tech pack file details: `;
             <div className="bg-black text-white p-5 space-y-4">
               {/* Cost breakdown */}
               <div className="space-y-2 border-b border-white/10 pb-4">
-                <div className="text-[9px] font-mono uppercase tracking-widest text-white/50">OUTFIT STACK COST SHEET</div>
+                <div className="text-[9px] font-mono uppercase tracking-widest text-white/50">OUTFIT STACK COST SHEET (PER PIECE · MOQ 50 PCS)</div>
                 <div className="space-y-1.5">
                   {selectedOuter && outerVisible && (
                     <div className="flex justify-between text-[9px] font-mono">
                       <span className="text-white/60">L1: {selectedOuter.name}</span>
-                      <span className="text-white">${selectedOuter.price.toFixed(2)}</span>
+                      <span className="text-white">${selectedOuter.price.toFixed(2)} / pc</span>
                     </div>
                   )}
                   {selectedInner && innerVisible && (
                     <div className="flex justify-between text-[9px] font-mono">
                       <span className="text-white/60">L2: {selectedInner.name}</span>
-                      <span className="text-white">${selectedInner.price.toFixed(2)}</span>
+                      <span className="text-white">${selectedInner.price.toFixed(2)} / pc</span>
                     </div>
                   )}
                   {selectedBottom && bottomVisible && (
                     <div className="flex justify-between text-[9px] font-mono">
                       <span className="text-white/60">L3: {selectedBottom.name}</span>
-                      <span className="text-white">${selectedBottom.price.toFixed(2)}</span>
+                      <span className="text-white">${selectedBottom.price.toFixed(2)} / pc</span>
                     </div>
                   )}
                   <div className="flex justify-between text-[11px] font-extrabold border-t border-white/10 pt-2 mt-2">
-                    <span>UNIT STACK COMBINED RATE</span>
+                    <span>COMBINED PACK RATE (PER PIECE)</span>
                     <span className="font-mono">${calculatedCost.toFixed(2)} / pc</span>
                   </div>
                 </div>

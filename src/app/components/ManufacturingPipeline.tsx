@@ -67,13 +67,21 @@ function AnimatedCounter({ value, suffix = '' }: { value: string; suffix?: strin
   const rest = numMatch ? value.slice(numMatch[0].length) : value;
   const target = numMatch ? parseInt(numMatch[1], 10) : 0;
   const [count, setCount] = useState(0);
+  const [fallbackTriggered, setFallbackTriggered] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  const isInView = useInView(ref, { once: true, amount: 0.5 });
+  const isInView = useInView(ref, { once: true, amount: 'some' });
 
   useEffect(() => {
-    if (!isInView || !numMatch) return;
+    const timer = setTimeout(() => setFallbackTriggered(true), 800);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const shouldAnimate = isInView || fallbackTriggered;
+
+  useEffect(() => {
+    if (!shouldAnimate || !numMatch) return;
     let frame: number;
-    const duration = 1200;
+    const duration = 900;
     const start = performance.now();
     const step = (now: number) => {
       const progress = Math.min((now - start) / duration, 1);
@@ -83,7 +91,7 @@ function AnimatedCounter({ value, suffix = '' }: { value: string; suffix?: strin
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-  }, [isInView, target]);
+  }, [shouldAnimate, target]);
 
   if (!numMatch) return <span ref={ref}>{value}{suffix}</span>;
   return <span ref={ref}>{count}{rest}{suffix}</span>;
@@ -97,7 +105,7 @@ export function ManufacturingPipeline({
 }) {
   const [activeStage, setActiveStage] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
-  const isInView = useInView(sectionRef, { once: true, amount: 0.15 });
+  const isInView = useInView(sectionRef, { once: true, amount: 'some' });
 
   /* Auto-cycle through stages */
   useEffect(() => {

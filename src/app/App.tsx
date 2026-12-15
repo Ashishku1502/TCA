@@ -20,6 +20,7 @@ import { SearchOverlay } from './components/SearchOverlay';
 import { Toaster, toast } from 'sonner';
 import { MessageSquare, X, Send } from 'lucide-react';
 import { validateVatNumber } from './utils/vat';
+import { normalizeProductCategory, normalizeWholesaleUnitPrice, normalizeProductImage } from './utils/productNormalization';
 import { LegalPages } from './components/LegalPages';
 import { initAnalytics, trackPageview, trackAddToCart, trackInitiateCheckout, trackPurchase } from './utils/analytics';
 import { initWebVitals, initLongTaskMonitor } from './utils/monitoring';
@@ -72,35 +73,47 @@ export function cleanProxyUrl(url: string): string {
   return url;
 }
 
-const mapDbProductToCatalog = (db: any): CatalogProduct => ({
-  id: db.id,
-  name: db.name,
-  category: db.category,
-  price: Number(db.price),
-  priceString: db.price_string,
-  image: getProxyUrl(db.image, 1200),
-  altImage: getProxyUrl(db.alt_image, 1200),
-  description: db.description,
-  colors: db.colors ? db.colors.map((c: any) => ({ ...c, image: getProxyUrl(c.image, 1200) })) : [],
-  sizes: db.sizes,
-  specs: db.specs,
-  stock: db.stock,
-  scarcityMarkup: db.scarcity_markup,
-  images: db.images ? db.images.map((img: string) => getProxyUrl(img, 1200)) : [],
-  sizeChart: db.size_chart || null,
-  hasChanges: db.has_changes !== undefined ? db.has_changes : false,
-  salePrice: db.sale_price !== undefined && db.sale_price !== null ? Number(db.sale_price) : undefined,
-  rating: db.rating,
-  createdAt: db.created_at,
-  salesCount: db.sales_count !== undefined && db.sales_count !== null ? Number(db.sales_count) : undefined,
-  publicData: db.public_data ? {
-    ...db.public_data,
-    image: getProxyUrl(db.public_data.image, 1200),
-    alt_image: getProxyUrl(db.public_data.alt_image, 1200),
-    colors: db.public_data.colors ? db.public_data.colors.map((c: any) => ({ ...c, image: getProxyUrl(c.image, 1200) })) : [],
-    images: db.public_data.images ? db.public_data.images.map((img: string) => getProxyUrl(img, 1200)) : [],
-  } : null
-});
+const mapDbProductToCatalog = (db: any): CatalogProduct => {
+  const category = normalizeProductCategory(db.name, db.category);
+  const unitPrice = normalizeWholesaleUnitPrice(db.name, category);
+  const rawImg = normalizeProductImage(db.name, category, db.image, false);
+  const rawAlt = normalizeProductImage(db.name, category, db.alt_image, true);
+  return {
+    id: db.id,
+    name: db.name,
+    category,
+    price: unitPrice,
+    priceString: `$${unitPrice} USD / pc`,
+    image: getProxyUrl(rawImg, 1200),
+    altImage: getProxyUrl(rawAlt, 1200),
+    description: db.description,
+    colors: db.colors ? db.colors.map((c: any) => ({
+      ...c,
+      image: getProxyUrl(normalizeProductImage(db.name, category, c?.image || rawImg, false), 1200)
+    })) : [],
+    sizes: db.sizes,
+    specs: db.specs,
+    stock: db.stock,
+    scarcityMarkup: db.scarcity_markup,
+    images: db.images ? db.images.map((img: string) => getProxyUrl(normalizeProductImage(db.name, category, img, false), 1200)) : [],
+    sizeChart: db.size_chart || null,
+    hasChanges: db.has_changes !== undefined ? db.has_changes : false,
+    salePrice: db.sale_price !== undefined && db.sale_price !== null ? Number(db.sale_price) : undefined,
+    rating: db.rating,
+    createdAt: db.created_at,
+    salesCount: db.sales_count !== undefined && db.sales_count !== null ? Number(db.sales_count) : undefined,
+    publicData: db.public_data ? {
+      ...db.public_data,
+      image: getProxyUrl(normalizeProductImage(db.name, category, db.public_data.image, false), 1200),
+      alt_image: getProxyUrl(normalizeProductImage(db.name, category, db.public_data.alt_image, true), 1200),
+      colors: db.public_data.colors ? db.public_data.colors.map((c: any) => ({
+        ...c,
+        image: getProxyUrl(normalizeProductImage(db.name, category, c?.image || rawImg, false), 1200)
+      })) : [],
+      images: db.public_data.images ? db.public_data.images.map((img: string) => getProxyUrl(normalizeProductImage(db.name, category, img, false), 1200)) : [],
+    } : null
+  };
+};
 
 const mapCatalogProductToDb = (product: CatalogProduct): any => ({
   id: product.id,
@@ -706,7 +719,7 @@ export default function App() {
     "566+ active blanks & silhouettes ready for custom B2B manufacturing",
     "Wholesale Custom Dyeing, Custom Labels, and Custom Screen/Puff Prints active",
     "Tailored Cut & Sew sample runs starting at MOQ 50 units",
-    "Real-time manufacturing tracking & automated logistics telemetry"
+    "Order status updates & carrier tracking notifications"
   ]);
 
   // Newsletter leads registry log

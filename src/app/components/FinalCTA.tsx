@@ -16,43 +16,43 @@ interface Review {
 const REVIEWS: Review[] = [
   {
     id: 1,
-    author: "Alexander K.",
-    location: "Berlin, DE",
+    author: "Marcus D.",
+    location: "Los Angeles, US",
     rating: 5,
-    product: "M-01 Archive Coat",
-    comment: "The drape and weight are exceptional. Heavyweight wool that holds its brutalist form perfectly. A permanent piece."
+    product: "H-04 Boxy Hoodie",
+    comment: "Consistent 360 GSM French terry across our 150-piece restock. Hood structure and drop-shoulder fit matched our approved sample."
   },
   {
     id: 2,
-    author: "Yuki S.",
-    location: "Tokyo, JP",
+    author: "Elena R.",
+    location: "Chicago, US",
     rating: 5,
-    product: "H-04 Boxy Hoodie",
-    comment: "Best boxy silhouette on the market. The hood shape is stiff and structured. Zero complaints."
+    product: "T-09 Brutalist Tee",
+    comment: "280 GSM combed cotton takes puff screen print cleanly without shrinking after wash tests. Reliable sizing across S to XXL."
   },
   {
     id: 3,
-    author: "Marc O.",
-    location: "Paris, FR",
+    author: "Devon K.",
+    location: "New York, US",
     rating: 5,
-    product: "S-02 Cargo Shell",
-    comment: "High tech brutalism done right. The hidden pockets and raw hems are genius details."
+    product: "P-02 Utility Sweatpant",
+    comment: "Heavy loopback fleece with reinforced seams. Turned around our 50-piece custom Pantone dye run right on schedule."
   },
   {
     id: 4,
-    author: "Sarah L.",
-    location: "New York, US",
+    author: "Hannah W.",
+    location: "London, UK",
     rating: 5,
-    product: "A-11 Field Vest",
-    comment: "Extremely versatile layering piece. High-grade construction that stands out in negative space styling."
+    product: "J-01 Tech Bomber",
+    comment: "Clean nylon shell stitching and satin lining finish. Our boutique capsule sold through the first batch within three weeks."
   },
   {
     id: 5,
-    author: "Liam M.",
-    location: "London, UK",
+    author: "Lucas T.",
+    location: "Toronto, CA",
     rating: 5,
-    product: "T-09 Brutalist Tee",
-    comment: "The fabric weight is heavy and premium. Clean shoulder line and custom raw-cut neck detailing."
+    product: "S-11 Street Shorts",
+    comment: "Great 240 GSM waffle weight and consistent dye lot matching with our hoodie blanks. Smooth wholesale invoice and courier delivery."
   }
 ];
 
@@ -107,30 +107,15 @@ export function FinalCTA() {
         </p>
       </div>
 
-      {/* INFINITE ANIMATING MARQUEE */}
-      <div className="relative z-10 w-full overflow-hidden py-4 border-y border-black/5 bg-[#e8e8e3]">
-        <style>{`
-          @keyframes scrollLR {
-            0% { transform: translateX(-50%); }
-            100% { transform: translateX(0%); }
-          }
-          .scroll-container-lr {
-            display: flex;
-            gap: 1.5rem;
-            animation: scrollLR 35s linear infinite;
-            width: max-content;
-          }
-          .scroll-container-lr:hover {
-            animation-play-state: paused;
-          }
-        `}</style>
-        <div className="flex w-full overflow-hidden">
-          <div className="scroll-container-lr select-none">
-            {[...REVIEWS, ...REVIEWS].map((review, idx) => (
-              <div 
-                key={idx} 
-                className="inline-block w-[320px] md:w-[420px] border border-black/10 bg-white p-6 md:p-8 flex-shrink-0 text-left whitespace-normal"
-              >
+      {/* UNIQUE CLIENT REVIEWS GRID */}
+      <div className="relative z-10 w-full max-w-[1440px] mx-auto px-6 md:px-12 py-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {REVIEWS.map((review) => (
+            <div 
+              key={review.id} 
+              className="border border-black/10 bg-white p-6 md:p-8 text-left flex flex-col justify-between"
+            >
+              <div>
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h4 
@@ -153,21 +138,21 @@ export function FinalCTA() {
                   </div>
                 </div>
                 <p 
-                  className="text-xs md:text-sm text-black/70 font-light leading-relaxed mb-6 min-h-[56px]"
+                  className="text-xs md:text-sm text-black/70 font-light leading-relaxed mb-6"
                   style={{ fontFamily: "'Inter', sans-serif" }}
                 >
                   "{review.comment}"
                 </p>
-                <div 
-                  className="flex justify-between items-center border-t border-black/5 pt-4 text-[10px] md:text-xs uppercase tracking-wider text-black/45 font-semibold"
-                  style={{ fontFamily: "'Inter', sans-serif" }}
-                >
-                  <span>{review.product}</span>
-                  <span className="text-[9px] tracking-widest text-black/35 font-bold">VERIFIED</span>
-                </div>
               </div>
-            ))}
-          </div>
+              <div 
+                className="flex justify-between items-center border-t border-black/5 pt-4 text-[10px] md:text-xs uppercase tracking-wider text-black/45 font-semibold"
+                style={{ fontFamily: "'Inter', sans-serif" }}
+              >
+                <span>{review.product}</span>
+                <span className="text-[9px] tracking-widest text-black/35 font-bold">VERIFIED CLIENT</span>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

@@ -219,13 +219,13 @@ export function LeadCapture({ dropDate, storefrontImages }: LeadCaptureProps) {
                   className="text-3xl md:text-4xl leading-[1.1] tracking-[0.02em]"
                   style={{ fontFamily: "'Anton', sans-serif" }}
                 >
-                  12K+
+                  500+
                 </span>
                 <span
                   className="text-[8px] uppercase tracking-[0.3em] font-bold opacity-30 mt-2"
                   style={{ fontFamily: "'Outfit', sans-serif" }}
                 >
-                  Members
+                  Catalog SKUs
                 </span>
               </div>
               <div className="flex flex-col">
@@ -239,7 +239,7 @@ export function LeadCapture({ dropDate, storefrontImages }: LeadCaptureProps) {
                   className="text-[8px] uppercase tracking-[0.3em] font-bold opacity-30 mt-2"
                   style={{ fontFamily: "'Outfit', sans-serif" }}
                 >
-                  Early Access
+                  Quote Turnaround
                 </span>
               </div>
               <div className="flex flex-col">
@@ -247,59 +247,39 @@ export function LeadCapture({ dropDate, storefrontImages }: LeadCaptureProps) {
                   className="text-3xl md:text-4xl leading-[1.1] tracking-[0.02em]"
                   style={{ fontFamily: "'Anton', sans-serif" }}
                 >
-                  03
+                  50
                 </span>
                 <span
                   className="text-[8px] uppercase tracking-[0.3em] font-bold opacity-30 mt-2"
                   style={{ fontFamily: "'Outfit', sans-serif" }}
                 >
-                  Drops / YR
+                  Min. Order Pcs
                 </span>
               </div>
             </motion.div>
           </div>
 
-          {/* RIGHT COLUMN — COUNTDOWN + DROP INDICATOR */}
+          {/* RIGHT COLUMN — WHOLESALE PRODUCTION DESK */}
           <div className="md:col-span-5 lg:col-span-6 flex flex-col items-start md:items-end gap-10">
 
-            {/* DROP INDICATOR */}
+            {/* PRODUCTION DESK SUMMARY */}
             <motion.div
               initial="hidden"
               animate={isInView ? 'visible' : 'hidden'}
               custom={0.5}
               variants={fadeInUp}
+              className="text-left md:text-right"
             >
               <p
-                className="text-[9px] uppercase tracking-[0.35em] font-bold opacity-40 mb-6 text-left md:text-right"
+                className="text-[9px] uppercase tracking-[0.35em] font-bold opacity-40 mb-4"
                 style={{ fontFamily: "'Outfit', sans-serif" }}
               >
-                Next Drop In
+                Wholesale Sample &amp; Quote Desk
               </p>
-
-              {/* COUNTDOWN */}
-              <div className="flex items-baseline gap-4 sm:gap-6 md:gap-8 text-white">
-                <AnimatedDigit value={countdown.days} label="Days" />
-                <span
-                  className="text-[2rem] md:text-[3.5rem] leading-none opacity-15 -mt-2"
-                  style={{ fontFamily: "'Anton', sans-serif" }}
-                >
-                  :
-                </span>
-                <AnimatedDigit value={countdown.hours} label="Hrs" />
-                <span
-                  className="text-[2rem] md:text-[3.5rem] leading-none opacity-15 -mt-2"
-                  style={{ fontFamily: "'Anton', sans-serif" }}
-                >
-                  :
-                </span>
-                <AnimatedDigit value={countdown.minutes} label="Min" />
-                <span
-                  className="text-[2rem] md:text-[3.5rem] leading-none opacity-15 -mt-2"
-                  style={{ fontFamily: "'Anton', sans-serif" }}
-                >
-                  :
-                </span>
-                <AnimatedDigit value={countdown.seconds} label="Sec" />
+              <div className="space-y-2 text-xs font-mono text-white/70">
+                <div>14-Day Standard Sample-to-Bulk Lead Time</div>
+                <div>Custom Pantone Dyeing &amp; Private Label Neck Tags</div>
+                <div>Tracked Air Courier (4–7 Days) &amp; Sea Freight</div>
               </div>
             </motion.div>
 
