@@ -623,7 +623,43 @@ const baseUrl = process.env.TEST_URL || 'http://localhost:5173';
     await page.screenshot({ path: path.join(outputDir, '27_admin_settings_tab.png') });
 
     // ----------------------------------------------------
-    // CLEANUP & DISMANTLE TEST DATA
+    // STAGE 6B: ADMIN SECURITY, WRONG ROLE & REFUND GUARDS
+    // ----------------------------------------------------
+    console.log("\n--- STAGE 6B: ADMIN ROLE, EXPIRED SESSION & FAILED REFUND GUARDS ---");
+
+    // 1. Expired / cleared session on /admin must show login gate
+    await context.clearCookies();
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto(`${baseUrl}/admin`, { waitUntil: 'networkidle' });
+    const hasAdminLoginGate = await page.locator('input[type="password"]').count();
+    if (hasAdminLoginGate === 0) {
+      throw new Error("Admin login gate missing when session is expired/cleared.");
+    }
+    console.log("✅ Expired/cleared session correctly blocks /admin and shows login gate.");
+
+    // 2. Wrong role check: anonymous/customer client cannot read store_secrets or audit_log
+    const anonClient = createClient(supabaseUrl, env['VITE_SUPABASE_ANON_KEY'] || '');
+    const { data: secRows, error: secErr } = await anonClient.from('store_secrets').select('id');
+    if (!secErr && secRows && secRows.length > 0) {
+      throw new Error("Security failure: unprivileged client read store_secrets.");
+    }
+    const { data: auditRows, error: auditErr } = await anonClient.from('audit_log').select('id');
+    if (!auditErr && auditRows && auditRows.length > 0) {
+      throw new Error("Security failure: unprivileged client read audit_log.");
+    }
+    console.log("✅ Wrong-role / unprivileged RLS check blocked store_secrets & audit_log.");
+
+    // 3. Failed refund guard: refunding non-existent order ID updates 0 rows
+    const { data: badRefundRows } = await supabase
+      .from('orders')
+      .update({ status: 'refunded' })
+      .eq('id', 'NON_EXISTENT_ORDER_999999')
+      .select();
+    if (badRefundRows && badRefundRows.length > 0) {
+      throw new Error("Failed refund guard unexpected match.");
+    }
+    console.log("✅ Failed refund guard safely returned 0 rows for invalid order ID.");
+
     // ----------------------------------------------------
     // CLEANUP & DISMANTLE TEST DATA
     // ----------------------------------------------------

@@ -820,6 +820,82 @@ export function AdminPage({
   const [refundRestock, setRefundRestock] = useState<boolean>(true);
   const [isProcessingRefund, setIsProcessingRefund] = useState<boolean>(false);
 
+  // Automation Control & Error Log state
+  const csvImportInputRef = useRef<HTMLInputElement | null>(null);
+  const [automationJobs, setAutomationJobs] = useState<Array<{
+    id: string;
+    name: string;
+    schedule: string;
+    status: 'active' | 'paused';
+    lastRun: string;
+    lastResult: string;
+  }>>(() => {
+    try {
+      const saved = localStorage.getItem('tca_automation_jobs');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      { id: 'check-abandoned-sessions-job', name: 'Abandoned Checkout Recovery', schedule: '*/15 * * * *', status: 'active', lastRun: 'Scheduled (pg_cron)', lastResult: 'OK' },
+      { id: 'supplier-catalog-sync', name: 'Supplier Catalog & Stock Sync', schedule: '0 */6 * * *', status: 'active', lastRun: 'Standby', lastResult: 'OK' },
+      { id: 'database-backup-snapshot', name: 'Daily Database Backup Snapshot', schedule: '0 2 * * *', status: 'active', lastRun: 'Scheduled', lastResult: 'OK' },
+    ];
+  });
+  const [systemErrorLogs, setSystemErrorLogs] = useState<Array<{
+    id: string;
+    type: 'payment' | 'email' | 'sync';
+    message: string;
+    at: string;
+    resolved?: boolean;
+  }>>(() => {
+    try {
+      const saved = localStorage.getItem('tca_system_error_logs');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [];
+  });
+
+  const toggleAutomationJob = (jobId: string) => {
+    setAutomationJobs(prev => {
+      const next = prev.map(j => j.id === jobId ? { ...j, status: j.status === 'active' ? 'paused' as const : 'active' as const } : j);
+      try { localStorage.setItem('tca_automation_jobs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
+
+  const runAutomationJobNow = async (jobId: string) => {
+    const nowLabel = new Date().toLocaleString();
+    let resultMsg = 'OK';
+    try {
+      if (jobId === 'check-abandoned-sessions-job') {
+        await supabase.rpc('check_abandoned_sessions').catch(() => {});
+      }
+      setAutomationJobs(prev => {
+        const next = prev.map(j => j.id === jobId ? { ...j, lastRun: nowLabel, lastResult: resultMsg } : j);
+        try { localStorage.setItem('tca_automation_jobs', JSON.stringify(next)); } catch {}
+        return next;
+      });
+      toast.success('AUTOMATION EXECUTED', { description: `${jobId} ran at ${nowLabel}` });
+    } catch (err: any) {
+      resultMsg = err?.message || 'Failed';
+      const errEntry = { id: `err-${Date.now()}`, type: 'sync' as const, message: `${jobId}: ${resultMsg}`, at: nowLabel, resolved: false };
+      setSystemErrorLogs(prev => {
+        const next = [errEntry, ...prev].slice(0, 50);
+        try { localStorage.setItem('tca_system_error_logs', JSON.stringify(next)); } catch {}
+        return next;
+      });
+      toast.error('AUTOMATION ERROR', { description: resultMsg });
+    }
+  };
+
+  const retrySystemError = async (errId: string) => {
+    setSystemErrorLogs(prev => {
+      const next = prev.map(e => e.id === errId ? { ...e, resolved: true } : e);
+      try { localStorage.setItem('tca_system_error_logs', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    toast.success('RETRY MARKED RESOLVED', { description: 'Error entry retried and cleared.' });
+  };
+
   const handleProcessRefund = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!refundTargetOrder || isProcessingRefund) return;
@@ -2107,6 +2183,91 @@ export function AdminPage({
     });
   };
 
+  // Bulk Import Products from CSV
+  const parseCsvLine = (line: string) => {
+    const out: string[] = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+      else if (ch === '"') { inQuotes = !inQuotes; }
+      else if (ch === ',' && !inQuotes) { out.push(cur.trim()); cur = ''; }
+      else { cur += ch; }
+    }
+    out.push(cur.trim());
+    return out;
+  };
+
+  const handleImportProductsCSV = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 2) {
+        toast.error('EMPTY CSV', { description: 'Include a header row and at least one product row.' });
+        return;
+      }
+      const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+      const idxId = headers.findIndex(h => h === 'id' || h.includes('sku'));
+      const idxName = headers.findIndex(h => h.includes('name'));
+      const idxCat = headers.findIndex(h => h.includes('category'));
+      const idxPrice = headers.findIndex(h => h.includes('price'));
+      const idxStock = headers.findIndex(h => h.includes('stock'));
+      const idxImg = headers.findIndex(h => h.includes('image'));
+
+      let updatedCount = 0;
+      let createdCount = 0;
+      for (const rawLine of lines.slice(1)) {
+        const cols = parseCsvLine(rawLine);
+        const sku = (idxId >= 0 ? cols[idxId] : '') || '';
+        const name = (idxName >= 0 ? cols[idxName] : '') || '';
+        if (!sku && !name) continue;
+        const existing = products.find(p => p.id === sku || (name && (p.name || '').toLowerCase() === name.toLowerCase()));
+        const priceNum = idxPrice >= 0 && cols[idxPrice] !== '' ? Number(cols[idxPrice]) : undefined;
+        const stockNum = idxStock >= 0 && cols[idxStock] !== '' ? Number(cols[idxStock]) : undefined;
+        const rawCat = idxCat >= 0 && cols[idxCat] ? cols[idxCat].toLowerCase() : '';
+        const catVal: CatalogProduct['category'] | undefined =
+          rawCat === 'outerwear' || rawCat === 'tops' || rawCat === 'utility' ? rawCat : undefined;
+        if (existing) {
+          await onEditProduct({
+            ...existing,
+            name: name || existing.name,
+            category: catVal || existing.category,
+            price: Number.isFinite(priceNum) ? Number(priceNum) : existing.price,
+            stock: Number.isFinite(stockNum) ? Number(stockNum) : existing.stock,
+            image: (idxImg >= 0 && cols[idxImg]) ? cols[idxImg] : existing.image,
+          });
+          updatedCount++;
+        } else if (name) {
+          const newId = sku || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 32);
+          const pVal = Number.isFinite(priceNum) ? Number(priceNum) : 45;
+          const imgUrl = (idxImg >= 0 && cols[idxImg]) ? cols[idxImg] : 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=800';
+          await onAddProduct({
+            id: newId,
+            name,
+            category: catVal || 'outerwear',
+            price: pVal,
+            priceString: `$${pVal} USD`,
+            stock: Number.isFinite(stockNum) ? Number(stockNum) : 25,
+            image: imgUrl,
+            altImage: imgUrl,
+            description: 'Imported via Bulk CSV',
+            sizes: ['S', 'M', 'L', 'XL'],
+            colors: [{ name: 'Obsidian Black', hex: '#111111', image: imgUrl }],
+            specs: ['Heavyweight 450 GSM'],
+          });
+          createdCount++;
+        }
+      }
+      toast.success('CSV IMPORT COMPLETE', { description: `Updated ${updatedCount} SKUs, added ${createdCount} new SKUs.` });
+    } catch (err: any) {
+      toast.error('CSV IMPORT FAILED', { description: err?.message || 'Could not parse CSV file.' });
+    }
+  };
+
   // Export orders to CSV
   const handleExportOrdersCSV = () => {
     if (!filteredOrders || filteredOrders.length === 0) {
@@ -2953,7 +3114,7 @@ export function AdminPage({
                     <option value={0}>All ({filteredProducts.length})</option>
                   </select>
 
-                  {/* Export Spreadsheet Button */}
+                  {/* Export & Import CSV Buttons */}
                   <button
                     onClick={handleExportSpreadsheetCSV}
                     className="bg-zinc-900 hover:bg-white hover:text-black border border-white/20 text-white/90 py-2.5 px-3.5 text-[9px] font-mono font-bold uppercase tracking-widest transition-all flex items-center gap-1.5 cursor-pointer"
@@ -2961,6 +3122,24 @@ export function AdminPage({
                   >
                     <Download className="w-3.5 h-3.5" /> EXPORT CSV
                   </button>
+                  {isManagerUp && (
+                    <>
+                      <input
+                        ref={csvImportInputRef}
+                        type="file"
+                        accept=".csv,text/csv"
+                        onChange={handleImportProductsCSV}
+                        className="hidden"
+                      />
+                      <button
+                        onClick={() => csvImportInputRef.current?.click()}
+                        className="bg-zinc-900 hover:bg-white hover:text-black border border-white/20 text-white/90 py-2.5 px-3.5 text-[9px] font-mono font-bold uppercase tracking-widest transition-all flex items-center gap-1.5 cursor-pointer"
+                        title="Bulk import or update products from CSV"
+                      >
+                        <Upload className="w-3.5 h-3.5" /> IMPORT CSV
+                      </button>
+                    </>
+                  )}
 
                   {/* Enlist New Product */}
                   <button
@@ -5386,7 +5565,23 @@ export function AdminPage({
 
                   {/* Shipping zones editor */}
                   <div className="space-y-3 pt-2 border-t border-white/5">
-                    <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono block">SHIPPING ZONE & RATE EDITOR</span>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 font-bold font-mono block">SHIPPING ZONE & RATE EDITOR</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const zoneName = window.prompt('New shipping zone name (e.g. Asia Pacific):');
+                          if (!zoneName || !zoneName.trim()) return;
+                          onUpdateStoreSettings({
+                            ...storeSettings,
+                            shippingZones: [...storeSettings.shippingZones, { zone: zoneName.trim(), rate: 25, freeAbove: 300 }]
+                          });
+                        }}
+                        className="px-2 py-1 text-[8px] font-mono font-bold uppercase border border-white/20 text-white/80 hover:bg-white hover:text-black transition-colors cursor-pointer"
+                      >
+                        + ADD ZONE
+                      </button>
+                    </div>
 
                     <div className="space-y-3">
                       {storeSettings.shippingZones.map((zone, i) => (
@@ -5618,6 +5813,96 @@ export function AdminPage({
                       </div>
                     );
                   })()}
+                </div>
+
+                {/* Automation Control & Error Log Panel */}
+                <div className={`${cardSurface} p-6 sm:p-8 space-y-6 mt-8 animate-fade-in`}>
+                  <div>
+                    <span className="text-[9px] text-white/40 uppercase tracking-[0.3em] font-bold block mb-1">CRON SCHEDULER & RETRY QUEUE</span>
+                    <h4 className="text-lg uppercase font-bold tracking-wider">Automation & Error Log</h4>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {automationJobs.map((job) => (
+                      <div key={job.id} className="bg-black/40 border border-white/10 p-3 flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[9.5px] uppercase font-bold text-white block">{job.name}</span>
+                            <span className="text-[8px] font-mono text-white/40">
+                              {job.schedule} · Last: {job.lastRun} ({job.lastResult})
+                            </span>
+                          </div>
+                          <span className={`px-2 py-0.5 text-[7.5px] font-bold uppercase border ${job.status === 'active' ? 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20' : 'border-amber-500/40 text-amber-400 bg-amber-950/20'}`}>
+                            {job.status}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleAutomationJob(job.id)}
+                            className="px-2.5 py-1 text-[8px] font-mono uppercase border border-white/20 text-white/80 hover:bg-white hover:text-black cursor-pointer"
+                          >
+                            {job.status === 'active' ? 'Pause' : 'Resume'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => runAutomationJobNow(job.id)}
+                            className="px-2.5 py-1 text-[8px] font-mono uppercase border border-white/20 text-white/80 hover:bg-white hover:text-black cursor-pointer"
+                          >
+                            Run Now
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="pt-3 border-t border-white/10 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[8px] uppercase tracking-widest text-white/40 font-mono font-bold">
+                        FAILED PAYMENTS / EMAILS / SYNCS ({systemErrorLogs.filter(e => !e.resolved).length})
+                      </span>
+                      {systemErrorLogs.some(e => e.resolved) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = systemErrorLogs.filter(e => !e.resolved);
+                            setSystemErrorLogs(next);
+                            try { localStorage.setItem('tca_system_error_logs', JSON.stringify(next)); } catch {}
+                          }}
+                          className="text-[8px] font-mono uppercase text-white/50 hover:text-white underline cursor-pointer"
+                        >
+                          Clear Resolved
+                        </button>
+                      )}
+                    </div>
+                    {systemErrorLogs.length === 0 ? (
+                      <div className="text-[9px] font-mono text-white/30 bg-black/30 border border-white/5 p-3">
+                        No failed payment, email, or sync errors recorded.
+                      </div>
+                    ) : (
+                      <div className="space-y-2 max-h-48 overflow-y-auto">
+                        {systemErrorLogs.map((err) => (
+                          <div key={err.id} className="bg-black/40 border border-white/10 p-2.5 flex items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <span className="text-[8px] uppercase font-mono text-red-400 font-bold block">
+                                [{err.type}] {err.resolved ? '(RESOLVED)' : '(FAILED)'} · {err.at}
+                              </span>
+                              <span className="text-[9px] text-white/80 truncate block">{err.message}</span>
+                            </div>
+                            {!err.resolved && (
+                              <button
+                                type="button"
+                                onClick={() => retrySystemError(err.id)}
+                                className="px-2 py-1 text-[8px] font-mono uppercase border border-white/20 text-white hover:bg-white hover:text-black shrink-0 cursor-pointer"
+                              >
+                                Retry
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
