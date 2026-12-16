@@ -68,7 +68,7 @@ export function CookieConsent({ onAccept, onDecline }: CookieConsentProps) {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 100 }}
           transition={{ type: 'spring', damping: 25, stiffness: 180 }}
-          className="fixed bottom-6 left-6 right-6 md:left-auto md:right-8 md:max-w-md z-[999] bg-[#0c0c0d] border border-white/15 p-6 shadow-[0px_10px_30px_rgba(0,0,0,0.8)] font-sans select-none text-left"
+          className="fixed bottom-6 left-6 right-6 md:left-8 md:right-auto md:max-w-md z-[90] bg-[#0c0c0d] border border-white/15 p-6 shadow-[0px_10px_30px_rgba(0,0,0,0.8)] font-sans select-none text-left"
         >
           {/* Subtle noise pattern inside banner */}
           
