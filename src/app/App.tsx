@@ -425,18 +425,23 @@ export default function App() {
     activeUserRef.current = activeUser;
   }, [activeUser]);
 
+  const funnelTableMissingRef = useRef(false);
   // Telemetry funnel logging hook
   const logFunnelStep = async (stepName: 'view_catalog' | 'view_item' | 'add_to_cart' | 'init_checkout' | 'purchase_complete') => {
+    if (funnelTableMissingRef.current) return;
     try {
       let session_id = localStorage.getItem('tca_funnel_session_id');
       if (!session_id) {
         session_id = `sess-${Math.floor(100000 + Math.random() * 900000)}`;
         localStorage.setItem('tca_funnel_session_id', session_id);
       }
-      await supabase.from('funnel_analytics').insert({
+      const { error } = await supabase.from('funnel_analytics').insert({
         session_id,
         step_name: stepName
       });
+      if (error && (error.code === 'PGRST205' || String(error.message || '').includes('funnel_analytics'))) {
+        funnelTableMissingRef.current = true;
+      }
     } catch (e) {
       console.warn('[Telemetry] Failed to log funnel step:', e);
     }
