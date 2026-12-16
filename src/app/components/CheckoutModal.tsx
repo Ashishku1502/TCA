@@ -501,6 +501,27 @@ export function CheckoutModal({ isOpen, onClose, items, promoCodes, storeSetting
         console.warn('Failed to dispatch post-purchase thank you email:', postErr);
       }
 
+      if (isSampleOrder) {
+        try {
+          const { data: stripeData, error: stripeErr } = await supabase.functions.invoke('create-checkout-session', {
+            body: {
+              orderId,
+              items,
+              customerEmail: order.email,
+              successUrl: `${window.location.origin}/profile?payment=success&order=${encodeURIComponent(orderId)}`,
+              cancelUrl: `${window.location.origin}/cart?payment=cancelled`
+            }
+          });
+          if (!stripeErr && stripeData?.url) {
+            setIsProcessing(false);
+            window.location.href = stripeData.url;
+            return;
+          }
+        } catch (stripeInvokeErr) {
+          console.warn('Stripe Checkout Session Edge Function unavailable, using direct confirmation:', stripeInvokeErr);
+        }
+      }
+
       setIsProcessing(false);
       setPendingOrderDetails(order);
       setShowPostPurchaseUpsell(true);
